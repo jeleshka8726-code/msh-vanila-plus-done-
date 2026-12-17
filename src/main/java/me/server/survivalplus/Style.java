@@ -113,6 +113,7 @@ final class Style implements Listener, CommandExecutor {
     // ---------- страницы крафтов ----------
 
     private static final String[] RECIPES = {"brush", "radio", "radio_iron", "radio_diamond", "antenna"};
+    private static final String[] TITLES = {"Кисть", "Радио", "Железное радио", "Алмазное радио", "Антенна"};
     private static final int[] GRID = {10, 11, 12, 19, 20, 21, 28, 29, 30};
 
     private static final class Crafts implements InventoryHolder {
@@ -134,7 +135,11 @@ final class Style implements Listener, CommandExecutor {
     private void crafts(Player p, int page) {
         Crafts holder = new Crafts(page);
         holder.inventory = plugin.getServer().createInventory(holder, 45,
-                Component.text("Крафты " + (page + 1) + "/" + RECIPES.length));
+                Component.text()
+                        .append(Component.text("\uF001\uE001\uF002", NamedTextColor.WHITE)
+                                .font(Key.key("survivalplus", "crafts")))
+                        .append(Component.text(TITLES[page] + "  " + (page + 1) + "/" + RECIPES.length, NamedTextColor.WHITE))
+                        .build());
         ItemStack i = new ItemStack(Material.IRON_INGOT);
         ItemStack r = new ItemStack(Material.REDSTONE);
         ItemStack b = new ItemStack(Material.IRON_BLOCK);
@@ -148,10 +153,15 @@ final class Style implements Listener, CommandExecutor {
         };
         for (int n = 0; n < grid.length; n++) holder.inventory.setItem(GRID[n], grid[n]);
         holder.inventory.setItem(24, result(RECIPES[page]));
-        holder.inventory.setItem(36, new ItemStack(Material.ARROW));
-        holder.inventory.setItem(40, new ItemStack(Material.BARRIER));
-        holder.inventory.setItem(44, new ItemStack(Material.ARROW));
+        holder.inventory.setItem(36, nav("prev", "Назад"));
+        holder.inventory.setItem(40, nav("exit", "Выйти в меню"));
+        holder.inventory.setItem(44, nav("next", "Вперёд"));
         p.openInventory(holder.inventory);
+    }
+
+    private ItemStack nav(String model, String name) {
+        ItemStack stack = icon(Material.ARROW, model, "<yellow>" + name);
+        return stack;
     }
 
     @EventHandler

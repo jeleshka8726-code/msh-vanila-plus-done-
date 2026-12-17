@@ -49,6 +49,7 @@ public final class SurvivalPlus extends JavaPlugin implements Listener {
         Story story = new Story(this);
         getServer().getPluginManager().registerEvents(story, this);
         getCommand("mlore").setExecutor(story);
+        getServer().getPluginManager().registerEvents(new Compass(this), this);
         Style style = new Style(this);
         getServer().getPluginManager().registerEvents(style, this);
         getCommand("menu").setExecutor(style);
@@ -79,12 +80,6 @@ public final class SurvivalPlus extends JavaPlugin implements Listener {
                 p.playerListName(Component.text(p.getName() + " ", NamedTextColor.WHITE)
                         .append(Component.text("[" + dim + "]", color)));
 
-                var inv = p.getInventory();
-                if (inv.getItemInMainHand().getType() != Material.COMPASS
-                        && inv.getItemInOffHand().getType() != Material.COMPASS) continue;
-                Location l = p.getLocation();
-                p.sendActionBar(Component.text("X " + l.getBlockX() + "  Y " + l.getBlockY()
-                        + "  Z " + l.getBlockZ(), NamedTextColor.GOLD));
             }
         }, 20L, 10L);
     }
