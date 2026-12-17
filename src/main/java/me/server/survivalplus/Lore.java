@@ -59,7 +59,6 @@ final class Lore implements Listener, CommandExecutor {
 
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::zone, 40L, 40L);
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::glow, 20L, 4L);
-        plugin.getServer().getScheduler().runTaskTimer(plugin, this::invisible, 6000L, 6000L); // раз в 5 минут
         file = new File(plugin.getDataFolder(), "radios.yml");
         data = YamlConfiguration.loadConfiguration(file);
     }
@@ -245,7 +244,7 @@ final class Lore implements Listener, CommandExecutor {
     }
 
     // сообщения анонимные; слышат все, у кого есть радио на этой волне
-    private void broadcast(int wave, String text) {
+    void broadcast(int wave, String text) {
         for (Player p : plugin.getServer().getOnlinePlayers()) {
             boolean hears = near(p, wave, 16);
             for (ItemStack s : p.getInventory().getContents()) {
@@ -322,18 +321,11 @@ final class Lore implements Listener, CommandExecutor {
         }
     }
 
-    // Невидимка: видно только частицы, иногда морзянка на волне 15
-    private void invisible() {
-        List<Player> players = new ArrayList<>(plugin.getServer().getOnlinePlayers());
-        if (players.isEmpty() || !plugin.getConfig().getBoolean("invisible-one", true)) return;
-        Player p = players.get(ThreadLocalRandom.current().nextInt(players.size()));
-        Location start = p.getLocation().add(p.getLocation().getDirection().setY(0).multiply(-6));
-        for (int i = 0; i < 6; i++) {
-            Location step = start.clone().add(i * 0.6, 0.1, 0);
-            plugin.getServer().getScheduler().runTaskLater(plugin,
-                    () -> step.getWorld().spawnParticle(Particle.SOUL, step, 3, 0.1, 0, 0.1, 0), i * 10L);
-        }
-        p.playSound(start, Sound.BLOCK_SCULK_SENSOR_CLICKING, 1f, 0.5f);
-        if (ThreadLocalRandom.current().nextInt(3) == 0) broadcast(15, "...-  -..  ..");
+    ItemStack brush() {
+        return item(Material.BRUSH, brushKey, "Светящаяся кисть");
+    }
+
+    ItemStack radio() {
+        return item(Material.NOTE_BLOCK, radioKey, "Радио");
     }
 }

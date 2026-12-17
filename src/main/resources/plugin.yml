@@ -14,3 +14,14 @@ commands:
     usage: /r <текст>
   menu:
     description: Меню сервера
+  mevent:
+    description: Вызвать событие
+    usage: /mevent <1-30|random> [ник]
+    permission: survivalplus.admin
+  mgive:
+    description: Выдать предмет
+    usage: /mgive <brush|radio|secret1|secret2|secret3> [ник]
+    permission: survivalplus.admin
+permissions:
+  survivalplus.admin:
+    default: op
