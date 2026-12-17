@@ -25,6 +25,9 @@ commands:
     usage: /r <текст>
   menu:
     description: Меню сервера
+  chestlog:
+    description: История содержимого сундуков
+    usage: /chestlog <give|action|player|item|clear>
   mevent:
     description: Вызвать событие
     usage: /mevent <1-30|random> [ник]
