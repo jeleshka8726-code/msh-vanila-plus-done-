@@ -72,7 +72,7 @@ final class Radio implements Listener, CommandExecutor {
     };
 
     private final SurvivalPlus plugin;
-    private final NamespacedKey radioKey, tierKey, antennaKey, ironRecipe, diamondRecipe, netheriteRecipe;
+    private final NamespacedKey radioKey, tierKey, antennaKey, ironAntennaKey, ironRecipe, diamondRecipe, netheriteRecipe;
     private final File file, extraFile;
     private final YamlConfiguration data, extra; // волна; уровень и антенны
 
@@ -81,6 +81,7 @@ final class Radio implements Listener, CommandExecutor {
         radioKey = new NamespacedKey(plugin, "radio");
         tierKey = new NamespacedKey(plugin, "radio_tier");
         antennaKey = new NamespacedKey(plugin, "antenna");
+        ironAntennaKey = new NamespacedKey(plugin, "iron_antenna");
         ironRecipe = new NamespacedKey(plugin, "radio_iron");
         diamondRecipe = new NamespacedKey(plugin, "radio_diamond");
         netheriteRecipe = new NamespacedKey(plugin, "radio_netherite");
@@ -118,11 +119,20 @@ final class Radio implements Listener, CommandExecutor {
         netherite.setIngredient('X', Material.NOTE_BLOCK);
         plugin.getServer().addRecipe(netherite);
 
+        // Обычная антенна — прежний рецепт для алмазного радио.
         ShapedRecipe antenna = new ShapedRecipe(antennaKey, antenna());
         antenna.shape("III", "ILI", "III");
         antenna.setIngredient('I', Material.IRON_INGOT);
         antenna.setIngredient('L', Material.LIGHTNING_ROD);
         plugin.getServer().addRecipe(antenna);
+
+        // Железная антенна — отдельный, более дорогой рецепт для незеритовой станции.
+        ShapedRecipe ironAntenna = new ShapedRecipe(ironAntennaKey, ironAntenna());
+        ironAntenna.shape("III", "IBI", "ILI");
+        ironAntenna.setIngredient('I', Material.IRON_INGOT);
+        ironAntenna.setIngredient('B', Material.IRON_BLOCK);
+        ironAntenna.setIngredient('L', Material.LIGHTNING_ROD);
+        plugin.getServer().addRecipe(ironAntenna);
     }
 
     // ---------- предметы ----------
@@ -165,11 +175,24 @@ final class Radio implements Listener, CommandExecutor {
     ItemStack antenna() {
         ItemStack stack = new ItemStack(Material.LIGHTNING_ROD);
         stack.editMeta(m -> {
-            m.itemName(Component.text("Железная антенна", NamedTextColor.GOLD));
-            m.lore(List.of(Component.text("+250 блоков к дальности радио", NamedTextColor.GRAY)
+            m.itemName(Component.text("Обычная антенна", NamedTextColor.GOLD));
+            m.lore(List.of(Component.text("Только для алмазного радио", NamedTextColor.GRAY)
                     .decoration(TextDecoration.ITALIC, false)));
             m.setItemModel(new NamespacedKey("survivalplus", "antenna"));
             m.getPersistentDataContainer().set(antennaKey, PersistentDataType.INTEGER, 1);
+        });
+        return stack;
+    }
+
+    ItemStack ironAntenna() {
+        ItemStack stack = new ItemStack(Material.LIGHTNING_ROD);
+        stack.editMeta(m -> {
+            m.itemName(Component.text("Железная антенна", NamedTextColor.WHITE));
+            m.lore(List.of(Component.text("+250 блоков к дальности", NamedTextColor.GRAY),
+                    Component.text("Только для незеритового радио", NamedTextColor.GRAY))
+                    .stream().map(line -> line.decoration(TextDecoration.ITALIC, false)).toList());
+            m.setItemModel(new NamespacedKey("survivalplus", "iron_antenna"));
+            m.getPersistentDataContainer().set(ironAntennaKey, PersistentDataType.INTEGER, 1);
         });
         return stack;
     }
@@ -179,7 +202,13 @@ final class Radio implements Listener, CommandExecutor {
     }
 
     private boolean isAntenna(ItemStack s) {
-        return s != null && s.hasItemMeta() && s.getItemMeta().getPersistentDataContainer().has(antennaKey);
+        return s != null && s.hasItemMeta() && (s.getItemMeta().getPersistentDataContainer().has(antennaKey)
+                || s.getItemMeta().getPersistentDataContainer().has(ironAntennaKey));
+    }
+
+    private boolean isIronAntenna(ItemStack s) {
+        return s != null && s.hasItemMeta()
+                && s.getItemMeta().getPersistentDataContainer().has(ironAntennaKey);
     }
 
     private int wave(ItemStack s) {
@@ -310,12 +339,12 @@ final class Radio implements Listener, CommandExecutor {
     private void skin(Block b, float yaw, int tier) {
         String id = id(b);
         float step = tier >= 3 ? 90f : 45f;
-        float scale = tier == 4 ? 1.35f : 1f;
+        float scale = tier == 4 ? 1.45f : 1f;
         spawnModel(b.getLocation().add(0.5, 0.5, 0.5), create(tier, 1), scale,
                 Math.round(yaw / step) * step, id);
         b.getWorld().spawn(b.getLocation().add(0.5, 0, 0.5), Interaction.class, i -> {
-            i.setInteractionWidth(tier == 4 ? 1.35f : tier == 1 ? 0.8f : tier == 2 ? 0.9f : 1.02f);
-            i.setInteractionHeight(tier == 4 ? 2.5f : tier == 1 ? 0.6f : tier == 2 ? 0.65f : 0.9f);
+            i.setInteractionWidth(tier == 4 ? 1.45f : tier == 1 ? 0.8f : tier == 2 ? 0.9f : 1.02f);
+            i.setInteractionHeight(tier == 4 ? 2.1f : tier == 1 ? 0.6f : tier == 2 ? 0.65f : 0.9f);
             i.getPersistentDataContainer().set(radioKey, PersistentDataType.STRING, id);
         });
         plugin.getServer().getScheduler().runTask(plugin, () -> {
@@ -355,22 +384,30 @@ final class Radio implements Listener, CommandExecutor {
         String id = id(b);
         ItemStack held = p.getInventory().getItemInMainHand();
         if (isAntenna(held)) {
-            int count = antennas(id);
             int radioTier = placedTier(id);
-            int limit = radioTier == 4 ? MAX_NETHERITE_ANTENNAS : radioTier == 3 ? MAX_DIAMOND_ANTENNAS : 0;
-            if (limit == 0) {
-                p.sendActionBar(Component.text("Антенны подходят только к алмазному и незеритовому радио", NamedTextColor.RED));
-            } else if (count >= limit) {
+            boolean iron = isIronAntenna(held);
+            boolean correctRadio = iron ? radioTier == 4 : radioTier == 3;
+            if (!correctRadio) {
+                p.sendActionBar(Component.text(iron
+                        ? "Железная антенна подходит только к незеритовому радио"
+                        : "Обычная антенна подходит только к алмазному радио", NamedTextColor.RED));
+                return;
+            }
+            int count = antennas(id);
+            int limit = iron ? MAX_NETHERITE_ANTENNAS : MAX_DIAMOND_ANTENNAS;
+            if (count >= limit) {
                 p.sendActionBar(Component.text("Установлено максимальное число антенн: " + limit, NamedTextColor.RED));
             } else {
-                double[][] spots = radioTier == 4 ? NETHERITE_ANTENNA_SPOTS : DIAMOND_ANTENNA_SPOTS;
-                double top = radioTier == 4 ? 2.28 : 0.875;
-                Location at = b.getLocation().add(0.5 + spots[count][0], top + 0.5, 0.5 + spots[count][1]);
-                spawnModel(at, antenna(), radioTier == 4 ? 1.15f : 1f, 0f, id);
+                double[][] spots = iron ? NETHERITE_ANTENNA_SPOTS : DIAMOND_ANTENNA_SPOTS;
+                double top = iron ? (17.0 / 16.0 * 1.45) : 0.875;
+                Location at = b.getLocation().add(0.5 + spots[count][0], top + (iron ? 0.58 : 0.5),
+                        0.5 + spots[count][1]);
+                spawnModel(at, iron ? ironAntenna() : antenna(), iron ? 1.35f : 1f, 0f, id);
                 extra.set(id + ".ant", count + 1);
                 save();
                 if (p.getGameMode() != GameMode.CREATIVE) held.setAmount(held.getAmount() - 1);
-                p.sendActionBar(Component.text("Антенн: " + (count + 1) + " · дальность " + placedRange(id), NamedTextColor.GOLD));
+                p.sendActionBar(Component.text("Антенн: " + (count + 1) + "/" + limit
+                        + " · дальность " + placedRange(id), NamedTextColor.GOLD));
             }
             return;
         }
@@ -402,8 +439,9 @@ final class Radio implements Listener, CommandExecutor {
         drops.add(withSettings(create(placedTier(id), keep == 1 ? data.getInt(id, 1) : 1),
                 extra.getInt(id + ".range", 0), keep, extra.getInt(id + ".sign", 0),
                 extra.getString(id + ".name", "")));
-        for (int i = 0; i < antennas(id); i++) drops.add(antenna());
-        for (Entity near : b.getWorld().getNearbyEntities(b.getLocation().add(0.5, 1, 0.5), 1, 1.5, 1)) {
+        for (int i = 0; i < antennas(id); i++) drops.add(placedTier(id) == 4 ? ironAntenna() : antenna());
+        // Удаляем все сущности комплекта, включая высоко расположенные антенны.
+        for (Entity near : b.getWorld().getNearbyEntities(b.getLocation().add(0.5, 1.5, 0.5), 2.5, 4.0, 2.5)) {
             if (b.equals(radioBlock(near))) near.remove();
         }
         data.set(id, null);
@@ -536,7 +574,8 @@ final class Radio implements Listener, CommandExecutor {
         int antennaLimit = tier == 4 ? MAX_NETHERITE_ANTENNAS : tier == 3 ? MAX_DIAMOND_ANTENNAS : 0;
         if (antennaLimit > 0) {
             menu.inventory.setItem(4, button(Material.LIGHTNING_ROD,
-                    "Железные антенны: " + antennas(id) + "/" + antennaLimit,
+                    (tier == 4 ? "Железные антенны: " : "Обычные антенны: ")
+                            + antennas(id) + "/" + antennaLimit,
                     "+250 блоков за каждую", "Устанавливаются ПКМ по модели радио"));
         }
         if (tier == 4) {

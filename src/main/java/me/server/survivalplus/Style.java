@@ -112,8 +112,8 @@ final class Style implements Listener, CommandExecutor {
 
     // ---------- страницы крафтов ----------
 
-    private static final String[] RECIPES = {"brush", "radio", "radio_iron", "radio_diamond", "antenna", "chest_inspector"};
-    private static final String[] TITLES = {"Кисть", "Радио", "Железное радио", "Алмазное радио", "Антенна", "Анализатор сундуков"};
+    private static final String[] RECIPES = {"brush", "radio", "radio_iron", "radio_diamond", "antenna", "iron_antenna", "radio_netherite", "chest_inspector"};
+    private static final String[] TITLES = {"Кисть", "Радио", "Железное радио", "Алмазное радио", "Обычная антенна", "Железная антенна", "Незеритовое радио", "Анализатор сундуков"};
     private static final int[] GRID = {1, 2, 3, 10, 11, 12, 19, 20, 21};
 
     private static final class Crafts implements InventoryHolder {
@@ -152,6 +152,10 @@ final class Style implements Listener, CommandExecutor {
             case 2 -> new ItemStack[]{i, r, i, b, result("radio"), b, i, r, i};
             case 3 -> new ItemStack[]{null, d, null, d, result("radio_iron"), d, null, d, null};
             case 4 -> new ItemStack[]{i, i, i, i, new ItemStack(Material.LIGHTNING_ROD), i, i, i, i};
+            case 5 -> new ItemStack[]{i, i, i, i, b, i, i, new ItemStack(Material.LIGHTNING_ROD), i};
+            case 6 -> new ItemStack[]{null, new ItemStack(Material.NETHERITE_INGOT), null,
+                    new ItemStack(Material.NETHERITE_INGOT), result("radio_diamond"),
+                    new ItemStack(Material.NETHERITE_INGOT), null, new ItemStack(Material.NETHERITE_INGOT), null};
             default -> new ItemStack[]{i, r, i, r, new ItemStack(Material.SPYGLASS), r,
                     i, new ItemStack(Material.CHEST), i};
         };

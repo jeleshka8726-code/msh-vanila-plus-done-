@@ -38,7 +38,7 @@ commands:
     permission: survivalplus.admin
   mgive:
     description: Выдать предмет
-    usage: /mgive <brush|radio|radio2|radio3|radio4|antenna|secret1|secret2|secret3> [ник]
+    usage: /mgive <brush|radio|radio2|radio3|radio4|antenna|iron_antenna|secret1|secret2|secret3> [ник]
     permission: survivalplus.admin
 permissions:
   survivalplus.admin:
