@@ -1,0 +1,22 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "f": "survivalplus:item/netherite_front",
+    "s": "survivalplus:item/netherite_side",
+    "m": "survivalplus:item/metal",
+    "particle": "survivalplus:item/netherite_side"
+  },
+  "elements": [
+    {"from":[1,2,2],"to":[15,13,14],"faces":{"north":{"texture":"#f"},"south":{"texture":"#s"},"east":{"texture":"#s"},"west":{"texture":"#s"},"up":{"texture":"#s"},"down":{"texture":"#s"}}},
+    {"from":[2,12,3],"to":[14,22,13],"faces":{"north":{"texture":"#f"},"south":{"texture":"#s"},"east":{"texture":"#s"},"west":{"texture":"#s"},"up":{"texture":"#s"},"down":{"texture":"#s"}}},
+    {"from":[0,3,2],"to":[2,19,14],"faces":{"north":{"texture":"#m"},"south":{"texture":"#m"},"east":{"texture":"#s"},"west":{"texture":"#s"},"up":{"texture":"#m"},"down":{"texture":"#m"}}},
+    {"from":[14,3,2],"to":[16,19,14],"faces":{"north":{"texture":"#m"},"south":{"texture":"#m"},"east":{"texture":"#s"},"west":{"texture":"#s"},"up":{"texture":"#m"},"down":{"texture":"#m"}}},
+    {"from":[2,0,2],"to":[4,3,4],"faces":{"north":{"texture":"#m"},"south":{"texture":"#m"},"east":{"texture":"#m"},"west":{"texture":"#m"},"up":{"texture":"#m"},"down":{"texture":"#m"}}},
+    {"from":[12,0,2],"to":[14,3,4],"faces":{"north":{"texture":"#m"},"south":{"texture":"#m"},"east":{"texture":"#m"},"west":{"texture":"#m"},"up":{"texture":"#m"},"down":{"texture":"#m"}}},
+    {"from":[2,0,12],"to":[4,3,14],"faces":{"north":{"texture":"#m"},"south":{"texture":"#m"},"east":{"texture":"#m"},"west":{"texture":"#m"},"up":{"texture":"#m"},"down":{"texture":"#m"}}},
+    {"from":[12,0,12],"to":[14,3,14],"faces":{"north":{"texture":"#m"},"south":{"texture":"#m"},"east":{"texture":"#m"},"west":{"texture":"#m"},"up":{"texture":"#m"},"down":{"texture":"#m"}}},
+    {"from":[7,22,6],"to":[9,27,8],"faces":{"north":{"texture":"#m"},"south":{"texture":"#m"},"east":{"texture":"#m"},"west":{"texture":"#m"},"up":{"texture":"#m"},"down":{"texture":"#m"}}},
+    {"from":[5,18,1],"to":[11,20,3],"faces":{"north":{"texture":"#m"},"south":{"texture":"#m"},"east":{"texture":"#m"},"west":{"texture":"#m"},"up":{"texture":"#m"},"down":{"texture":"#m"}}},
+    {"from":[5,18,13],"to":[11,20,15],"faces":{"north":{"texture":"#m"},"south":{"texture":"#m"},"east":{"texture":"#m"},"west":{"texture":"#m"},"up":{"texture":"#m"},"down":{"texture":"#m"}}}
+  ]
+}
