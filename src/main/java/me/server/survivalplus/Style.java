@@ -4,7 +4,9 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -59,22 +61,24 @@ final class Style implements Listener, CommandExecutor {
                 Component.text()
                         .append(Component.text("\uF001\uE000\uF002", NamedTextColor.WHITE)
                                 .font(Key.key("survivalplus", "menu")))
-                        .append(text("menu-title"))
+                        .append(text("menu-title").colorIfAbsent(NamedTextColor.WHITE))
                         .build());
-        menu.inventory.setItem(10, icon(Material.DIAMOND, "<aqua>Ежедневная награда"));
-        menu.inventory.setItem(12, icon(Material.OAK_STAIRS, "<gold>Сесть"));
-        menu.inventory.setItem(14, icon(Material.ENDER_PEARL, "<light_purple>Случайный телепорт"));
-        menu.inventory.setItem(16, icon(Material.BOOK, "<green>Крафты",
+        menu.inventory.setItem(10, icon(Material.DIAMOND, "daily", "<aqua>Ежедневная награда"));
+        menu.inventory.setItem(12, icon(Material.OAK_STAIRS, "sit", "<gold>Сесть"));
+        menu.inventory.setItem(14, icon(Material.ENDER_PEARL, "rtp", "<light_purple>Случайный телепорт"));
+        menu.inventory.setItem(16, icon(Material.BOOK, "craft", "<green>Крафты",
                 "<gray>Кисть: кисть + светопыль", "<gray>Радио: железо + медь + редстоун"));
         p.openInventory(menu.inventory);
         return true;
     }
 
-    private ItemStack icon(Material material, String name, String... lore) {
+    private ItemStack icon(Material material, String model, String name, String... lore) {
         ItemStack stack = new ItemStack(material);
         stack.editMeta(m -> {
-            m.displayName(MiniMessage.miniMessage().deserialize(name));
-            m.lore(List.of(lore).stream().map(MiniMessage.miniMessage()::deserialize).toList());
+            m.setItemModel(new NamespacedKey("survivalplus", "icon_" + model));
+            m.itemName(MiniMessage.miniMessage().deserialize(name));
+            m.lore(List.of(lore).stream().map(line -> MiniMessage.miniMessage().deserialize(line)
+                    .decoration(TextDecoration.ITALIC, false)).toList());
         });
         return stack;
     }

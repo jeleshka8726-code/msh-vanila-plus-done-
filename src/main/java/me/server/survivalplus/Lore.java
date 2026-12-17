@@ -3,6 +3,7 @@ package me.server.survivalplus;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.*;
+import org.bukkit.block.data.Levelled;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -57,6 +58,7 @@ final class Lore implements Listener, CommandExecutor {
         plugin.getServer().addRecipe(radio);
 
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::zone, 40L, 40L);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, this::glow, 20L, 4L);
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::invisible, 6000L, 6000L); // раз в 5 минут
         file = new File(plugin.getDataFolder(), "radios.yml");
         data = YamlConfiguration.loadConfiguration(file);
@@ -172,7 +174,7 @@ final class Lore implements Listener, CommandExecutor {
     private ItemStack item(Material material, NamespacedKey key, String name) {
         ItemStack stack = new ItemStack(material);
         stack.editMeta((ItemMeta m) -> {
-            m.displayName(Component.text(name, NamedTextColor.AQUA));
+            m.itemName(Component.text(name, NamedTextColor.AQUA));
             m.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, 1);
             if (key.equals(brushKey)) {
                 m.setItemModel(new NamespacedKey("survivalplus", "brush"));
@@ -253,6 +255,56 @@ final class Lore implements Listener, CommandExecutor {
             p.sendMessage(Component.text("[Волна " + wave + "] " + text, NamedTextColor.AQUA));
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 0.6f);
         }
+    }
+
+    // где сейчас горит свет от кисти (виден клиентам, мир не меняется)
+    private final Map<UUID, Location> lights = new HashMap<>();
+
+    private void glow() {
+        Set<UUID> online = new HashSet<>();
+        for (Player p : plugin.getServer().getOnlinePlayers()) {
+            online.add(p.getUniqueId());
+            upgrade(p, EquipmentSlot.HAND);
+            upgrade(p, EquipmentSlot.OFF_HAND);
+            boolean holds = is(p.getInventory().getItemInMainHand(), brushKey)
+                    || is(p.getInventory().getItemInOffHand(), brushKey);
+            Block eye = p.getEyeLocation().getBlock();
+            Location next = holds && eye.getType().isAir() ? eye.getLocation() : null;
+            Location old = lights.get(p.getUniqueId());
+            if (old != null && !old.equals(next)) restore(old);
+            if (next == null) {
+                lights.remove(p.getUniqueId());
+                continue;
+            }
+            lights.put(p.getUniqueId(), next);
+            Levelled light = (Levelled) Material.LIGHT.createBlockData();
+            light.setLevel(11);
+            for (Player viewer : next.getWorld().getPlayers()) viewer.sendBlockChange(next, light);
+        }
+        lights.entrySet().removeIf(entry -> {
+            if (online.contains(entry.getKey())) return false;
+            restore(entry.getValue());
+            return true;
+        });
+    }
+
+    private void restore(Location l) {
+        for (Player viewer : l.getWorld().getPlayers()) viewer.sendBlockChange(l, l.getBlock().getBlockData());
+    }
+
+    // старые кисти и радио получают новый вид и название без перекрафта
+    private void upgrade(Player p, EquipmentSlot slot) {
+        ItemStack old = p.getInventory().getItem(slot);
+        boolean brush = is(old, brushKey);
+        if ((!brush && !is(old, radioKey)) || !old.getItemMeta().hasDisplayName()) return;
+        ItemStack fresh = brush ? item(Material.BRUSH, brushKey, "Светящаяся кисть")
+                : item(Material.NOTE_BLOCK, radioKey, "Радио");
+        fresh.setAmount(old.getAmount());
+        if (!brush) {
+            int wave = channel(old);
+            fresh.editMeta(m -> m.getPersistentDataContainer().set(radioKey, PersistentDataType.INTEGER, wave));
+        }
+        p.getInventory().setItem(slot, fresh);
     }
 
     // Зона: за радиусом от спавна темнота и урон
