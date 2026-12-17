@@ -26,7 +26,9 @@ import java.util.*;
 
 final class Compass implements Listener {
     private static final class Menu implements InventoryHolder {
+        final boolean markPicker;
         Inventory inventory;
+        Menu(boolean markPicker) { this.markPicker = markPicker; }
         @Override public Inventory getInventory() { return inventory; }
     }
 
@@ -131,11 +133,35 @@ final class Compass implements Listener {
         if (e.getAction() != Action.RIGHT_CLICK_AIR || !p.isSneaking() || e.getItem() == null
                 || e.getItem().getType() != Material.COMPASS) return;
         e.setCancelled(true);
-        Menu menu = new Menu();
-        menu.inventory = plugin.getServer().createInventory(menu, 27, Component.text()
-                .append(Component.text("\uF001\uE000\uF002", NamedTextColor.WHITE).font(Key.key("survivalplus", "menu")))
-                .append(Component.text("Компас", NamedTextColor.WHITE)).build());
+        openMain(p);
+    }
+
+    private Component menuTitle(String title) {
+        return Component.text()
+                .append(Component.text("\uF001\uE000\uF002", NamedTextColor.WHITE)
+                        .font(Key.key("survivalplus", "menu")))
+                .append(Component.text(title, NamedTextColor.WHITE)).build();
+    }
+
+    private void openMain(Player p) {
+        Menu menu = new Menu(false);
+        menu.inventory = plugin.getServer().createInventory(menu, 27, menuTitle("Компас"));
         draw(p, menu.inventory);
+        p.openInventory(menu.inventory);
+    }
+
+    private void openMarkPicker(Player p) {
+        Menu menu = new Menu(true);
+        menu.inventory = plugin.getServer().createInventory(menu, 27, menuTitle("Выбор метки"));
+        for (int i = 0; i < 3; i++) {
+            String saved = getString(p, marks[i]);
+            boolean active = get(p, selectedKey) == i + 1;
+            ItemStack icon = button(i == 0 ? Material.RED_BANNER : i == 1 ? Material.ORANGE_BANNER : Material.YELLOW_BANNER,
+                    (active ? "▶ " : "") + "Метка " + (i + 1),
+                    saved == null ? "Пустой слот — нажми, чтобы выбрать" : "Метка сохранена — нажми, чтобы выбрать");
+            menu.inventory.setItem(10 + i * 2, icon);
+        }
+        menu.inventory.setItem(22, button(Material.ARROW, "Назад", "Вернуться к компасу"));
         p.openInventory(menu.inventory);
     }
 
@@ -146,12 +172,7 @@ final class Compass implements Listener {
         int target = get(p, targetKey);
         inv.clear();
         inv.setItem(10, button(Material.ITEM_FRAME, "Координаты: " + modes[mode], "Нажми, чтобы переключить режим"));
-        inv.setItem(11, button(Material.RED_BANNER, (selected == 1 ? "▶ " : "") + "Выбрать метку 1",
-                getString(p, marks[0]) == null ? "Пустая" : "Сохранена"));
-        inv.setItem(13, button(Material.ORANGE_BANNER, (selected == 2 ? "▶ " : "") + "Выбрать метку 2",
-                getString(p, marks[1]) == null ? "Пустая" : "Сохранена"));
-        inv.setItem(15, button(Material.YELLOW_BANNER, (selected == 3 ? "▶ " : "") + "Выбрать метку 3",
-                getString(p, marks[2]) == null ? "Пустая" : "Сохранена"));
+        inv.setItem(14, button(Material.MAP, "Выбрать метку", "Открыть список трёх меток"));
         inv.setItem(12, button(Material.LODESTONE, "Сохранить метку " + selected, "Запомнить текущие координаты"));
         inv.setItem(16, button(Material.ARROW, "Цель: " + targetName(target), "Переключить стрелку между метками и смертью"));
         inv.setItem(18, button(Material.BARRIER, "Удалить метку " + selected, "Удаляет только выбранную метку"));
@@ -170,14 +191,28 @@ final class Compass implements Listener {
     }
 
     @EventHandler public void onClick(InventoryClickEvent e) {
-        if (!(e.getInventory().getHolder() instanceof Menu)) return;
+        if (!(e.getInventory().getHolder() instanceof Menu menu)) return;
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != e.getInventory()) return;
         var data = p.getPersistentDataContainer();
+        if (menu.markPicker) {
+            int slot = e.getSlot();
+            if (slot == 22) { openMain(p); return; }
+            if (slot == 10 || slot == 12 || slot == 14) {
+                int selected = slot == 10 ? 1 : slot == 12 ? 2 : 3;
+                data.set(selectedKey, PersistentDataType.INTEGER, selected);
+                if (getString(p, marks[selected - 1]) != null)
+                    data.set(targetKey, PersistentDataType.INTEGER, selected);
+                p.sendMessage(Component.text("Выбрана метка " + selected + ".", NamedTextColor.GREEN));
+                openMain(p);
+            }
+            return;
+        }
         switch (e.getSlot()) {
             case 10 -> data.set(modeKey, PersistentDataType.INTEGER, (get(p, modeKey) + 1) % 3);
             case 11, 13, 15 -> data.set(selectedKey, PersistentDataType.INTEGER,
                     e.getSlot() == 11 ? 1 : e.getSlot() == 13 ? 2 : 3);
+            case 14 -> { openMarkPicker(p); return; }
             case 12 -> {
                 int selected = Math.max(1, Math.min(3, get(p, selectedKey)));
                 data.set(marks[selected - 1], PersistentDataType.STRING, place(p.getLocation()));
