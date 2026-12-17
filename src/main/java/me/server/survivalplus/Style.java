@@ -156,7 +156,7 @@ final class Style implements Listener, CommandExecutor {
                     i, new ItemStack(Material.CHEST), i};
         };
         for (int n = 0; n < grid.length; n++) holder.inventory.setItem(GRID[n], grid[n]);
-        holder.inventory.setItem(15, result(RECIPES[page]));
+        holder.inventory.setItem(6, result(RECIPES[page]));
         holder.inventory.setItem(36, nav("prev", "Назад"));
         holder.inventory.setItem(40, nav("exit", "Выйти в меню"));
         holder.inventory.setItem(44, nav("next", "Вперёд"));

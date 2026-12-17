@@ -63,7 +63,7 @@ final class ChestHistory implements Listener, CommandExecutor {
     }
 
     ItemStack inspector() {
-        ItemStack item = new ItemStack(Material.PAPER);
+        ItemStack item = new ItemStack(Material.SPYGLASS);
         item.editMeta(meta -> {
             meta.itemName(Component.text("Анализатор сундуков", NamedTextColor.AQUA));
             meta.lore(List.of(Component.text("ПКМ по сундуку — история", NamedTextColor.GRAY),

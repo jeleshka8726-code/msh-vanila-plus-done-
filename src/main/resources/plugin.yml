@@ -36,6 +36,9 @@ commands:
     description: Выдать предмет
     usage: /mgive <brush|radio|radio2|radio3|antenna|secret1|secret2|secret3> [ник]
     permission: survivalplus.admin
+  survival:
+    description: Справка SurvivalPlus
+    usage: /survival help [events]
 permissions:
   survivalplus.admin:
     default: op
