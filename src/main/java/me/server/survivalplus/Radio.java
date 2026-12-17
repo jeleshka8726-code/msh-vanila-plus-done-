@@ -6,6 +6,12 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.*;
 import org.bukkit.block.Block;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
@@ -34,7 +40,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 // радио трёх уровней и антенны
-final class Radio implements Listener {
+final class Radio implements Listener, CommandExecutor {
+    private static final class Settings implements InventoryHolder {
+        final Block block;
+        Inventory inventory;
+        Settings(Block block) {
+            this.block = block;
+        }
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
+    }
+
     private static final int MAX_ANTENNAS = 5;
     private static final String[] NAMES = {"Радио", "Железное радио", "Алмазное радио"};
     private static final double[][] ANTENNA_SPOTS = {{-.35, -.35}, {.35, -.35}, {-.35, .35}, {.35, .35}, {0, 0}};
@@ -139,6 +157,44 @@ final class Radio implements Listener {
         return s.getItemMeta().getPersistentDataContainer().getOrDefault(tierKey, PersistentDataType.INTEGER, 1);
     }
 
+    private int number(ItemStack s, String setting, int fallback) {
+        return s.getItemMeta().getPersistentDataContainer()
+                .getOrDefault(new NamespacedKey(plugin, setting), PersistentDataType.INTEGER, fallback);
+    }
+
+    private String station(ItemStack s) {
+        return s.getItemMeta().getPersistentDataContainer()
+                .getOrDefault(new NamespacedKey(plugin, "name"), PersistentDataType.STRING, "");
+    }
+
+    private ItemStack withSettings(ItemStack radio, int range, int keep, int sign, String name) {
+        radio.editMeta(m -> {
+            var pdc = m.getPersistentDataContainer();
+            pdc.set(new NamespacedKey(plugin, "range"), PersistentDataType.INTEGER, range);
+            pdc.set(new NamespacedKey(plugin, "keep"), PersistentDataType.INTEGER, keep);
+            pdc.set(new NamespacedKey(plugin, "sign"), PersistentDataType.INTEGER, sign);
+            pdc.set(new NamespacedKey(plugin, "name"), PersistentDataType.STRING, name);
+        });
+        return radio;
+    }
+
+    private static int effective(int custom, int max) {
+        return custom <= 0 ? max : Math.min(custom, max);
+    }
+
+    private int heldRange(ItemStack s) {
+        return effective(number(s, "range", 0), range(tier(s), 0));
+    }
+
+    private int placedRange(String id) {
+        return effective(extra.getInt(id + ".range", 0), range(placedTier(id), antennas(id)));
+    }
+
+    private Component signed(int sign, String name, Player p, String text) {
+        String who = sign == 1 ? p.getName() + ": " : sign == 2 && !name.isEmpty() ? "«" + name + "»: " : "";
+        return Component.text(who + text);
+    }
+
     // старые радио получают новое название
     ItemStack upgraded(ItemStack old) {
         if (!isRadio(old) || !old.getItemMeta().hasDisplayName()) return null;
@@ -155,7 +211,10 @@ final class Radio implements Listener {
         int need = recipe.getKey().equals(ironRecipe) ? 1 : recipe.getKey().equals(diamondRecipe) ? 2 : 0;
         if (need == 0) return;
         ItemStack center = e.getInventory().getMatrix()[4];
-        e.getInventory().setResult(isRadio(center) && tier(center) == need ? create(need + 1, wave(center)) : null);
+        e.getInventory().setResult(isRadio(center) && tier(center) == need
+                ? withSettings(create(need + 1, wave(center)), number(center, "range", 0),
+                        number(center, "keep", 1), number(center, "sign", 0), station(center))
+                : null);
     }
 
     @EventHandler
@@ -216,11 +275,11 @@ final class Radio implements Listener {
     private void skin(Block b, float yaw, int tier) {
         String id = id(b);
         float step = tier == 3 ? 90f : 45f;
-        spawnModel(b.getLocation().add(0.5, 0.5, 0.5), create(tier, 1), tier == 2 ? 1.35f : 1f,
+        spawnModel(b.getLocation().add(0.5, 0.5, 0.5), create(tier, 1), 1f,
                 Math.round(yaw / step) * step, id);
         b.getWorld().spawn(b.getLocation().add(0.5, 0, 0.5), Interaction.class, i -> {
-            i.setInteractionWidth(tier == 1 ? 0.8f : tier == 2 ? 1.05f : 1.02f);
-            i.setInteractionHeight(tier == 1 ? 0.6f : tier == 2 ? 0.8f : 0.9f);
+            i.setInteractionWidth(tier == 1 ? 0.8f : tier == 2 ? 0.9f : 1.02f);
+            i.setInteractionHeight(tier == 1 ? 0.6f : tier == 2 ? 0.65f : 0.9f);
             i.getPersistentDataContainer().set(radioKey, PersistentDataType.STRING, id);
         });
         plugin.getServer().getScheduler().runTask(plugin, () -> {
@@ -241,6 +300,11 @@ final class Radio implements Listener {
         data.set(id, wave(item));
         extra.set(id + ".tier", tier(item));
         extra.set(id + ".ant", 0);
+        extra.set(id + ".range", number(item, "range", 0));
+        extra.set(id + ".keep", number(item, "keep", 1));
+        extra.set(id + ".sign", number(item, "sign", 0));
+        extra.set(id + ".name", station(item));
+        extra.set(id + ".owner", e.getPlayer().getUniqueId().toString());
         save();
         skin(e.getBlockPlaced(), e.getPlayer().getYaw(), tier(item));
     }
@@ -266,14 +330,18 @@ final class Radio implements Listener {
                 extra.set(id + ".ant", count + 1);
                 save();
                 if (p.getGameMode() != GameMode.CREATIVE) held.setAmount(held.getAmount() - 1);
-                p.sendActionBar(Component.text("Антенн: " + (count + 1) + " · дальность " + range(3, count + 1), NamedTextColor.GOLD));
+                p.sendActionBar(Component.text("Антенн: " + (count + 1) + " · дальность " + placedRange(id), NamedTextColor.GOLD));
             }
+            return;
+        }
+        if (p.isSneaking()) {
+            openSettings(p, b);
             return;
         }
         int next = data.getInt(id) % 20 + 1;
         data.set(id, next);
         save();
-        p.sendActionBar(Component.text("Волна " + next + " · дальность " + range(placedTier(id), antennas(id)), NamedTextColor.AQUA));
+        p.sendActionBar(Component.text("Волна " + next + " · дальность " + placedRange(id), NamedTextColor.AQUA));
     }
 
     // удар по радио подбирает его вместе с антеннами
@@ -290,7 +358,10 @@ final class Radio implements Listener {
     private void remove(Block b, boolean drop) {
         String id = id(b);
         List<ItemStack> drops = new ArrayList<>();
-        drops.add(create(placedTier(id), data.getInt(id, 1)));
+        int keep = extra.getInt(id + ".keep", 1);
+        drops.add(withSettings(create(placedTier(id), keep == 1 ? data.getInt(id, 1) : 1),
+                extra.getInt(id + ".range", 0), keep, extra.getInt(id + ".sign", 0),
+                extra.getString(id + ".name", "")));
         for (int i = 0; i < antennas(id); i++) drops.add(antenna());
         for (Entity near : b.getWorld().getNearbyEntities(b.getLocation().add(0.5, 1, 0.5), 1, 1.5, 1)) {
             if (b.equals(radioBlock(near))) near.remove();
@@ -319,7 +390,7 @@ final class Radio implements Listener {
         if (!isRadio(held)) return;
         int next = wave(held) % 20 + 1;
         held.editMeta(m -> m.getPersistentDataContainer().set(radioKey, PersistentDataType.INTEGER, next));
-        p.sendActionBar(Component.text("Волна " + next + " · дальность " + range(tier(held), 0), NamedTextColor.AQUA));
+        p.sendActionBar(Component.text("Волна " + next + " · дальность " + heldRange(held), NamedTextColor.AQUA));
     }
 
     // ---------- связь ----------
@@ -329,7 +400,8 @@ final class Radio implements Listener {
         ItemStack held = p.getInventory().getItemInMainHand();
         String text = String.join(" ", args);
         if (isRadio(held)) {
-            send(p.getLocation(), range(tier(held), 0), wave(held), text);
+            send(p.getLocation(), heldRange(held), wave(held),
+                    signed(number(held, "sign", 0), station(held), p, text));
             return true;
         }
         String best = null;
@@ -345,12 +417,13 @@ final class Radio implements Listener {
         if (best == null) {
             p.sendMessage(Component.text("Возьмите радио в руку или подойдите к нему", NamedTextColor.RED));
         } else {
-            send(location(p.getWorld(), best), range(placedTier(best), antennas(best)), data.getInt(best), text);
+            send(location(p.getWorld(), best), placedRange(best), data.getInt(best),
+                    signed(extra.getInt(best + ".sign", 0), extra.getString(best + ".name", ""), p, text));
         }
         return true;
     }
 
-    private void send(Location from, int range, int wave, String text) {
+    private void send(Location from, int range, int wave, Component text) {
         for (Player p : from.getWorld().getPlayers()) {
             boolean hears = holds(p, wave) && p.getLocation().distanceSquared(from) <= (double) range * range;
             hears = hears || nearPlaced(p, wave, from, range);
@@ -361,7 +434,7 @@ final class Radio implements Listener {
     // сообщения сервера и Невидимки доходят без ограничения дальности
     void broadcast(int wave, String text) {
         for (Player p : plugin.getServer().getOnlinePlayers()) {
-            if (holds(p, wave) || nearPlaced(p, wave, null, 0)) deliver(p, wave, text);
+            if (holds(p, wave) || nearPlaced(p, wave, null, 0)) deliver(p, wave, Component.text(text));
         }
     }
 
@@ -382,8 +455,112 @@ final class Radio implements Listener {
         return false;
     }
 
-    private void deliver(Player p, int wave, String text) {
-        p.sendMessage(Component.text("[Волна " + wave + "] " + text, NamedTextColor.AQUA));
+    private void deliver(Player p, int wave, Component text) {
+        p.sendMessage(Component.text("[Волна " + wave + "] ", NamedTextColor.AQUA).append(text));
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 0.6f);
+    }
+
+    // ---------- настройки ----------
+
+    private boolean allowed(Player p, String id) {
+        String owner = extra.getString(id + ".owner", "");
+        return owner.isEmpty() || owner.equals(p.getUniqueId().toString()) || p.isOp();
+    }
+
+    private void openSettings(Player p, Block b) {
+        if (!allowed(p, id(b))) {
+            p.sendActionBar(Component.text("Настраивать может только хозяин радио", NamedTextColor.RED));
+            return;
+        }
+        Settings holder = new Settings(b);
+        holder.inventory = plugin.getServer().createInventory(holder, 27, Component.text("Настройки радио"));
+        draw(holder);
+        p.openInventory(holder.inventory);
+    }
+
+    private void draw(Settings menu) {
+        String id = id(menu.block);
+        int sign = extra.getInt(id + ".sign", 0);
+        String name = extra.getString(id + ".name", "");
+        String[] signs = {"анонимно", "ник игрока", "название станции"};
+        menu.inventory.setItem(10, button(Material.RED_DYE, "Радиус −50"));
+        menu.inventory.setItem(11, button(Material.SPYGLASS, "Радиус: " + placedRange(id),
+                "Максимум: " + range(placedTier(id), antennas(id))));
+        menu.inventory.setItem(12, button(Material.LIME_DYE, "Радиус +50"));
+        menu.inventory.setItem(14, button(extra.getInt(id + ".keep", 1) == 1 ? Material.ENDER_CHEST : Material.GLASS_BOTTLE,
+                "Сохранять волну: " + (extra.getInt(id + ".keep", 1) == 1 ? "да" : "нет")));
+        menu.inventory.setItem(16, button(Material.NAME_TAG, "Подпись: " + signs[sign],
+                "Название: " + (name.isEmpty() ? "не задано" : name), "Задать: /rname Мой магазин"));
+        menu.inventory.setItem(22, button(Material.NOTE_BLOCK, "Волна: " + data.getInt(id), "Нажмите, чтобы переключить"));
+    }
+
+    private ItemStack button(Material material, String name, String... lore) {
+        ItemStack stack = new ItemStack(material);
+        stack.editMeta(m -> {
+            m.itemName(Component.text(name, NamedTextColor.YELLOW));
+            m.lore(java.util.Arrays.stream(lore).map(line -> (Component) Component.text(line, NamedTextColor.GRAY)
+                    .decoration(TextDecoration.ITALIC, false)).toList());
+        });
+        return stack;
+    }
+
+    @EventHandler
+    public void onSettingsClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof Settings menu)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != e.getInventory()) return;
+        String id = id(menu.block);
+        if (!placed(menu.block) || !allowed(p, id)) {
+            plugin.getServer().getScheduler().runTask(plugin, () -> p.closeInventory());
+            return;
+        }
+        int max = range(placedTier(id), antennas(id));
+        switch (e.getSlot()) {
+            case 10 -> extra.set(id + ".range", Math.max(50, placedRange(id) - 50));
+            case 12 -> {
+                int next = placedRange(id) + 50;
+                extra.set(id + ".range", next >= max ? 0 : next); // 0 = всегда максимум
+            }
+            case 14 -> extra.set(id + ".keep", 1 - extra.getInt(id + ".keep", 1));
+            case 16 -> extra.set(id + ".sign", (extra.getInt(id + ".sign", 0) + 1) % 3);
+            case 22 -> data.set(id, data.getInt(id) % 20 + 1);
+            default -> {
+                return;
+            }
+        }
+        save();
+        draw(menu);
+    }
+
+    @EventHandler
+    public void onSettingsDrag(InventoryDragEvent e) {
+        if (e.getInventory().getHolder() instanceof Settings) e.setCancelled(true);
+    }
+
+    // /rname: название станции для радио в руке или ближайшего поставленного
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof Player p) || args.length == 0) return false;
+        String name = String.join(" ", args);
+        if (name.length() > 24) name = name.substring(0, 24);
+        ItemStack held = p.getInventory().getItemInMainHand();
+        if (isRadio(held)) {
+            withSettings(held, number(held, "range", 0), number(held, "keep", 1), 2, name);
+        } else {
+            String found = null;
+            for (String id : data.getKeys(false)) {
+                if (id.startsWith(p.getWorld().getName() + ",")
+                        && location(p.getWorld(), id).distanceSquared(p.getLocation()) <= 16 && allowed(p, id)) found = id;
+            }
+            if (found == null) {
+                p.sendMessage(Component.text("Возьмите радио или подойдите к своему", NamedTextColor.RED));
+                return true;
+            }
+            extra.set(found + ".name", name);
+            extra.set(found + ".sign", 2);
+            save();
+        }
+        p.sendMessage(Component.text("Станция: " + name, NamedTextColor.GREEN));
+        return true;
     }
 }

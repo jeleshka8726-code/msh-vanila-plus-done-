@@ -67,6 +67,8 @@ final class Extras implements Listener, CommandExecutor {
         }
         rtpTime.put(p.getUniqueId(), now);
         int r = Math.max(100, plugin.getConfig().getInt("rtp-radius", 2000));
+        int zone = plugin.getConfig().getInt("zone-radius", 0);
+        if (zone > 0) r = Math.min(r, (int) (zone * 0.7)); // не закидывать за границу
         int x = ThreadLocalRandom.current().nextInt(-r, r + 1);
         int z = ThreadLocalRandom.current().nextInt(-r, r + 1);
         world.getChunkAtAsync(x >> 4, z >> 4).thenAccept(chunk -> {

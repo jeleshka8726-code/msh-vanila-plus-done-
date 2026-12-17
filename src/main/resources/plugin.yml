@@ -3,6 +3,13 @@ version: '1.0'
 main: me.server.survivalplus.SurvivalPlus
 api-version: '26.3'
 commands:
+  rname:
+    description: Название радиостанции
+    usage: /rname <название>
+  mborder:
+    description: Граница мира сюжета
+    usage: /mborder <радиус|off>
+    permission: survivalplus.admin
   mlore:
     description: Сюжет
     usage: /mlore <start|status|reset|letter ник|tp 1-5 ник>

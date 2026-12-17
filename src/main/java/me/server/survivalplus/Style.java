@@ -67,7 +67,7 @@ final class Style implements Listener, CommandExecutor {
         menu.inventory.setItem(12, icon(Material.OAK_STAIRS, "sit", "<gold>Сесть"));
         menu.inventory.setItem(14, icon(Material.ENDER_PEARL, "rtp", "<light_purple>Случайный телепорт"));
         menu.inventory.setItem(16, icon(Material.BOOK, "craft", "<green>Крафты",
-                "<gray>Кисть: кисть + светопыль", "<gray>Радио: железо + медь + редстоун"));
+                "<gray>Кисть, радио и антенна"));
         p.openInventory(menu.inventory);
         return true;
     }
@@ -92,6 +92,10 @@ final class Style implements Listener, CommandExecutor {
             case 10 -> "survivalplus:daily";
             case 12 -> "survivalplus:sit";
             case 14 -> "survivalplus:rtp";
+            case 16 -> {
+                plugin.getServer().getScheduler().runTask(plugin, () -> crafts(p, 0));
+                yield null;
+            }
             default -> null;
         };
         if (command == null) return;
@@ -104,5 +108,67 @@ final class Style implements Listener, CommandExecutor {
     @EventHandler
     public void onDrag(InventoryDragEvent e) {
         if (e.getInventory().getHolder() instanceof Menu) e.setCancelled(true);
+    }
+
+    // ---------- страницы крафтов ----------
+
+    private static final String[] RECIPES = {"brush", "radio", "radio_iron", "radio_diamond", "antenna"};
+    private static final int[] GRID = {10, 11, 12, 19, 20, 21, 28, 29, 30};
+
+    private static final class Crafts implements InventoryHolder {
+        final int page;
+        Inventory inventory;
+        Crafts(int page) {
+            this.page = page;
+        }
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
+    }
+
+    private ItemStack result(String recipe) {
+        return plugin.getServer().getRecipe(new NamespacedKey(plugin, recipe)).getResult();
+    }
+
+    private void crafts(Player p, int page) {
+        Crafts holder = new Crafts(page);
+        holder.inventory = plugin.getServer().createInventory(holder, 45,
+                Component.text("Крафты " + (page + 1) + "/" + RECIPES.length));
+        ItemStack i = new ItemStack(Material.IRON_INGOT);
+        ItemStack r = new ItemStack(Material.REDSTONE);
+        ItemStack b = new ItemStack(Material.IRON_BLOCK);
+        ItemStack d = new ItemStack(Material.DIAMOND);
+        ItemStack[] grid = switch (page) {
+            case 0 -> new ItemStack[]{new ItemStack(Material.BRUSH), new ItemStack(Material.GLOWSTONE_DUST)};
+            case 1 -> new ItemStack[]{i, new ItemStack(Material.COPPER_INGOT), r};
+            case 2 -> new ItemStack[]{i, r, i, b, result("radio"), b, i, r, i};
+            case 3 -> new ItemStack[]{null, d, null, d, result("radio_iron"), d, null, d, null};
+            default -> new ItemStack[]{i, i, i, i, new ItemStack(Material.LIGHTNING_ROD), i, i, i, i};
+        };
+        for (int n = 0; n < grid.length; n++) holder.inventory.setItem(GRID[n], grid[n]);
+        holder.inventory.setItem(24, result(RECIPES[page]));
+        holder.inventory.setItem(36, new ItemStack(Material.ARROW));
+        holder.inventory.setItem(40, new ItemStack(Material.BARRIER));
+        holder.inventory.setItem(44, new ItemStack(Material.ARROW));
+        p.openInventory(holder.inventory);
+    }
+
+    @EventHandler
+    public void onCraftsClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof Crafts page)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != e.getInventory()) return;
+        int slot = e.getSlot();
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (slot == 36) crafts(p, (page.page + RECIPES.length - 1) % RECIPES.length);
+            if (slot == 44) crafts(p, (page.page + 1) % RECIPES.length);
+            if (slot == 40) p.performCommand("survivalplus:menu");
+        });
+    }
+
+    @EventHandler
+    public void onCraftsDrag(InventoryDragEvent e) {
+        if (e.getInventory().getHolder() instanceof Crafts) e.setCancelled(true);
     }
 }
