@@ -1,5 +1,5 @@
 package me.server.survivalplus;
-
+import org.bukkit.NamespacedKey;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.HeightMap;
