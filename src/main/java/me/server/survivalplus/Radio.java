@@ -1,0 +1,389 @@
+package me.server.survivalplus;
+
+import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.*;
+import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Interaction;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.CrafterCraftEvent;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.ShapedRecipe;
+import org.bukkit.inventory.ShapelessRecipe;
+import org.bukkit.persistence.PersistentDataType;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+// радио трёх уровней и антенны
+final class Radio implements Listener {
+    private static final int MAX_ANTENNAS = 5;
+    private static final String[] NAMES = {"Радио", "Железное радио", "Алмазное радио"};
+    private static final double[][] ANTENNA_SPOTS = {{-.35, -.35}, {.35, -.35}, {-.35, .35}, {.35, .35}, {0, 0}};
+
+    private final SurvivalPlus plugin;
+    private final NamespacedKey radioKey, tierKey, antennaKey, ironRecipe, diamondRecipe;
+    private final File file, extraFile;
+    private final YamlConfiguration data, extra; // волна; уровень и антенны
+
+    Radio(SurvivalPlus plugin) {
+        this.plugin = plugin;
+        radioKey = new NamespacedKey(plugin, "radio");
+        tierKey = new NamespacedKey(plugin, "radio_tier");
+        antennaKey = new NamespacedKey(plugin, "antenna");
+        ironRecipe = new NamespacedKey(plugin, "radio_iron");
+        diamondRecipe = new NamespacedKey(plugin, "radio_diamond");
+        file = new File(plugin.getDataFolder(), "radios.yml");
+        extraFile = new File(plugin.getDataFolder(), "radio-levels.yml");
+        data = YamlConfiguration.loadConfiguration(file);
+        extra = YamlConfiguration.loadConfiguration(extraFile);
+        recipes();
+    }
+
+    private void recipes() {
+        ShapelessRecipe basic = new ShapelessRecipe(radioKey, create(1, 1));
+        basic.addIngredient(Material.IRON_INGOT);
+        basic.addIngredient(Material.COPPER_INGOT);
+        basic.addIngredient(Material.REDSTONE);
+        plugin.getServer().addRecipe(basic);
+
+        ShapedRecipe iron = new ShapedRecipe(ironRecipe, create(2, 1));
+        iron.shape("IRI", "BXB", "IRI");
+        iron.setIngredient('I', Material.IRON_INGOT);
+        iron.setIngredient('R', Material.REDSTONE);
+        iron.setIngredient('B', Material.IRON_BLOCK);
+        iron.setIngredient('X', Material.NOTE_BLOCK);
+        plugin.getServer().addRecipe(iron);
+
+        ShapedRecipe diamond = new ShapedRecipe(diamondRecipe, create(3, 1));
+        diamond.shape(" D ", "DXD", " D ");
+        diamond.setIngredient('D', Material.DIAMOND);
+        diamond.setIngredient('X', Material.NOTE_BLOCK);
+        plugin.getServer().addRecipe(diamond);
+
+        ShapedRecipe antenna = new ShapedRecipe(antennaKey, antenna());
+        antenna.shape("III", "ILI", "III");
+        antenna.setIngredient('I', Material.IRON_INGOT);
+        antenna.setIngredient('L', Material.LIGHTNING_ROD);
+        plugin.getServer().addRecipe(antenna);
+    }
+
+    // ---------- предметы ----------
+
+    private static int range(int tier, int antennas) {
+        return tier == 1 ? 150 : tier == 2 ? 250 : 500 + 100 * antennas;
+    }
+
+    ItemStack create(int tier, int wave) {
+        ItemStack stack = new ItemStack(Material.NOTE_BLOCK);
+        stack.editMeta(m -> {
+            m.itemName(Component.text(NAMES[tier - 1], NamedTextColor.AQUA));
+            m.lore(List.of(Component.text("Дальность: " + range(tier, 0) + " блоков", NamedTextColor.GRAY)
+                    .decoration(TextDecoration.ITALIC, false)));
+            m.getPersistentDataContainer().set(radioKey, PersistentDataType.INTEGER, wave);
+            m.getPersistentDataContainer().set(tierKey, PersistentDataType.INTEGER, tier);
+            if (tier == 1) {
+                var cmd = m.getCustomModelDataComponent();
+                cmd.setStrings(List.of("radio"));
+                m.setCustomModelDataComponent(cmd);
+            } else {
+                m.setItemModel(new NamespacedKey("survivalplus", tier == 2 ? "radio_iron" : "radio_diamond"));
+            }
+        });
+        return stack;
+    }
+
+    ItemStack antenna() {
+        ItemStack stack = new ItemStack(Material.LIGHTNING_ROD);
+        stack.editMeta(m -> {
+            m.itemName(Component.text("Антенна", NamedTextColor.GOLD));
+            m.lore(List.of(Component.text("+100 блоков к алмазному радио", NamedTextColor.GRAY)
+                    .decoration(TextDecoration.ITALIC, false)));
+            m.setItemModel(new NamespacedKey("survivalplus", "antenna"));
+            m.getPersistentDataContainer().set(antennaKey, PersistentDataType.INTEGER, 1);
+        });
+        return stack;
+    }
+
+    private boolean isRadio(ItemStack s) {
+        return s != null && s.hasItemMeta() && s.getItemMeta().getPersistentDataContainer().has(radioKey);
+    }
+
+    private boolean isAntenna(ItemStack s) {
+        return s != null && s.hasItemMeta() && s.getItemMeta().getPersistentDataContainer().has(antennaKey);
+    }
+
+    private int wave(ItemStack s) {
+        return s.getItemMeta().getPersistentDataContainer().getOrDefault(radioKey, PersistentDataType.INTEGER, 1);
+    }
+
+    private int tier(ItemStack s) {
+        return s.getItemMeta().getPersistentDataContainer().getOrDefault(tierKey, PersistentDataType.INTEGER, 1);
+    }
+
+    // старые радио получают новое название
+    ItemStack upgraded(ItemStack old) {
+        if (!isRadio(old) || !old.getItemMeta().hasDisplayName()) return null;
+        ItemStack fresh = create(tier(old), wave(old));
+        fresh.setAmount(old.getAmount());
+        return fresh;
+    }
+
+    // ---------- крафт ----------
+
+    @EventHandler
+    public void onCraft(PrepareItemCraftEvent e) {
+        if (!(e.getRecipe() instanceof Keyed recipe)) return;
+        int need = recipe.getKey().equals(ironRecipe) ? 1 : recipe.getKey().equals(diamondRecipe) ? 2 : 0;
+        if (need == 0) return;
+        ItemStack center = e.getInventory().getMatrix()[4];
+        e.getInventory().setResult(isRadio(center) && tier(center) == need ? create(need + 1, wave(center)) : null);
+    }
+
+    @EventHandler
+    public void onCrafter(CrafterCraftEvent e) {
+        NamespacedKey key = e.getRecipe().getKey();
+        if (key.equals(ironRecipe) || key.equals(diamondRecipe)) e.setCancelled(true);
+    }
+
+    // ---------- поставленные радио ----------
+
+    private String id(Block b) {
+        return b.getWorld().getName() + "," + b.getX() + "," + b.getY() + "," + b.getZ();
+    }
+
+    private static Location location(World world, String id) {
+        String[] k = id.split(",");
+        return new Location(world, Integer.parseInt(k[1]), Integer.parseInt(k[2]), Integer.parseInt(k[3]));
+    }
+
+    private boolean placed(Block b) {
+        return data.contains(id(b));
+    }
+
+    private int placedTier(String id) {
+        return extra.getInt(id + ".tier", 1);
+    }
+
+    private int antennas(String id) {
+        return extra.getInt(id + ".ant", 0);
+    }
+
+    private void save() {
+        try {
+            data.save(file);
+            extra.save(extraFile);
+        } catch (IOException e) {
+            plugin.getLogger().warning("Не удалось сохранить радио: " + e.getMessage());
+        }
+    }
+
+    private Block radioBlock(Entity entity) {
+        String id = entity.getPersistentDataContainer().get(radioKey, PersistentDataType.STRING);
+        return id == null ? null : location(entity.getWorld(), id).getBlock();
+    }
+
+    private void spawnModel(Location at, ItemStack stack, float scale, float yaw, String id) {
+        at.getWorld().spawn(at, ItemDisplay.class, d -> {
+            d.setItemStack(stack);
+            var t = d.getTransformation();
+            t.getScale().set(scale);
+            t.getTranslation().set(0f, (scale - 1) / 2, 0f); // низ модели остаётся на земле
+            d.setTransformation(t);
+            d.setRotation(yaw, 0);
+            d.getPersistentDataContainer().set(radioKey, PersistentDataType.STRING, id);
+        });
+    }
+
+    private void skin(Block b, float yaw, int tier) {
+        String id = id(b);
+        float step = tier == 3 ? 90f : 45f;
+        spawnModel(b.getLocation().add(0.5, 0.5, 0.5), create(tier, 1), tier == 2 ? 1.35f : 1f,
+                Math.round(yaw / step) * step, id);
+        b.getWorld().spawn(b.getLocation().add(0.5, 0, 0.5), Interaction.class, i -> {
+            i.setInteractionWidth(tier == 1 ? 0.8f : tier == 2 ? 1.05f : 1.02f);
+            i.setInteractionHeight(tier == 1 ? 0.6f : tier == 2 ? 0.8f : 0.9f);
+            i.getPersistentDataContainer().set(radioKey, PersistentDataType.STRING, id);
+        });
+        plugin.getServer().getScheduler().runTask(plugin, () -> {
+            if (b.getType() == Material.NOTE_BLOCK) b.setType(Material.AIR);
+        });
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPlaceAntenna(BlockPlaceEvent e) {
+        if (isAntenna(e.getItemInHand())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent e) {
+        ItemStack item = e.getItemInHand();
+        if (!isRadio(item)) return;
+        String id = id(e.getBlockPlaced());
+        data.set(id, wave(item));
+        extra.set(id + ".tier", tier(item));
+        extra.set(id + ".ant", 0);
+        save();
+        skin(e.getBlockPlaced(), e.getPlayer().getYaw(), tier(item));
+    }
+
+    // ПКМ по поставленному: антенна или смена волны
+    @EventHandler
+    public void onUse(PlayerInteractEntityEvent e) {
+        Block b = radioBlock(e.getRightClicked());
+        if (b == null || e.getHand() != EquipmentSlot.HAND || !placed(b)) return;
+        e.setCancelled(true);
+        Player p = e.getPlayer();
+        String id = id(b);
+        ItemStack held = p.getInventory().getItemInMainHand();
+        if (isAntenna(held)) {
+            int count = antennas(id);
+            if (placedTier(id) != 3) {
+                p.sendActionBar(Component.text("Антенны ставятся только на алмазное радио", NamedTextColor.RED));
+            } else if (count >= MAX_ANTENNAS) {
+                p.sendActionBar(Component.text("Уже стоит 5 антенн", NamedTextColor.RED));
+            } else {
+                Location at = b.getLocation().add(0.5 + ANTENNA_SPOTS[count][0], 0.875 + 0.5, 0.5 + ANTENNA_SPOTS[count][1]);
+                spawnModel(at, antenna(), 1f, 0f, id);
+                extra.set(id + ".ant", count + 1);
+                save();
+                if (p.getGameMode() != GameMode.CREATIVE) held.setAmount(held.getAmount() - 1);
+                p.sendActionBar(Component.text("Антенн: " + (count + 1) + " · дальность " + range(3, count + 1), NamedTextColor.GOLD));
+            }
+            return;
+        }
+        int next = data.getInt(id) % 20 + 1;
+        data.set(id, next);
+        save();
+        p.sendActionBar(Component.text("Волна " + next + " · дальность " + range(placedTier(id), antennas(id)), NamedTextColor.AQUA));
+    }
+
+    // удар по радио подбирает его вместе с антеннами
+    @EventHandler
+    public void onPunch(PrePlayerAttackEntityEvent e) {
+        Block b = radioBlock(e.getAttacked());
+        if (b == null) return;
+        e.setCancelled(true);
+        Player p = e.getPlayer();
+        if (!placed(b) || !new BlockBreakEvent(b, p).callEvent()) return;
+        remove(b, p.getGameMode() != GameMode.CREATIVE);
+    }
+
+    private void remove(Block b, boolean drop) {
+        String id = id(b);
+        List<ItemStack> drops = new ArrayList<>();
+        drops.add(create(placedTier(id), data.getInt(id, 1)));
+        for (int i = 0; i < antennas(id); i++) drops.add(antenna());
+        for (Entity near : b.getWorld().getNearbyEntities(b.getLocation().add(0.5, 1, 0.5), 1, 1.5, 1)) {
+            if (b.equals(radioBlock(near))) near.remove();
+        }
+        data.set(id, null);
+        extra.set(id, null);
+        save();
+        if (drop) drops.forEach(s -> b.getWorld().dropItemNaturally(b.getLocation().add(0.5, 0.2, 0.5), s));
+    }
+
+    // радио из самой первой версии стояло нотным блоком
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onOldRadioBreak(BlockBreakEvent e) {
+        Block b = e.getBlock();
+        if (b.getType() != Material.NOTE_BLOCK || !placed(b)) return;
+        e.setDropItems(false);
+        remove(b, e.getPlayer().getGameMode() != GameMode.CREATIVE);
+    }
+
+    // ПКМ по воздуху с радио в руке меняет волну
+    @EventHandler
+    public void onAir(PlayerInteractEvent e) {
+        if (e.getHand() != EquipmentSlot.HAND || e.getAction() != Action.RIGHT_CLICK_AIR) return;
+        Player p = e.getPlayer();
+        ItemStack held = p.getInventory().getItemInMainHand();
+        if (!isRadio(held)) return;
+        int next = wave(held) % 20 + 1;
+        held.editMeta(m -> m.getPersistentDataContainer().set(radioKey, PersistentDataType.INTEGER, next));
+        p.sendActionBar(Component.text("Волна " + next + " · дальность " + range(tier(held), 0), NamedTextColor.AQUA));
+    }
+
+    // ---------- связь ----------
+
+    boolean say(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player p) || args.length == 0) return false;
+        ItemStack held = p.getInventory().getItemInMainHand();
+        String text = String.join(" ", args);
+        if (isRadio(held)) {
+            send(p.getLocation(), range(tier(held), 0), wave(held), text);
+            return true;
+        }
+        String best = null;
+        double bestDistance = 16; // не дальше 4 блоков
+        for (String id : data.getKeys(false)) {
+            if (!id.startsWith(p.getWorld().getName() + ",")) continue;
+            double d = location(p.getWorld(), id).distanceSquared(p.getLocation());
+            if (d <= bestDistance) {
+                best = id;
+                bestDistance = d;
+            }
+        }
+        if (best == null) {
+            p.sendMessage(Component.text("Возьмите радио в руку или подойдите к нему", NamedTextColor.RED));
+        } else {
+            send(location(p.getWorld(), best), range(placedTier(best), antennas(best)), data.getInt(best), text);
+        }
+        return true;
+    }
+
+    private void send(Location from, int range, int wave, String text) {
+        for (Player p : from.getWorld().getPlayers()) {
+            boolean hears = holds(p, wave) && p.getLocation().distanceSquared(from) <= (double) range * range;
+            hears = hears || nearPlaced(p, wave, from, range);
+            if (hears) deliver(p, wave, text);
+        }
+    }
+
+    // сообщения сервера и Невидимки доходят без ограничения дальности
+    void broadcast(int wave, String text) {
+        for (Player p : plugin.getServer().getOnlinePlayers()) {
+            if (holds(p, wave) || nearPlaced(p, wave, null, 0)) deliver(p, wave, text);
+        }
+    }
+
+    private boolean holds(Player p, int wave) {
+        for (ItemStack s : p.getInventory().getContents()) {
+            if (isRadio(s) && wave(s) == wave) return true;
+        }
+        return false;
+    }
+
+    private boolean nearPlaced(Player p, int wave, Location from, int range) {
+        for (String id : data.getKeys(false)) {
+            if (data.getInt(id) != wave || !id.startsWith(p.getWorld().getName() + ",")) continue;
+            Location l = location(p.getWorld(), id);
+            if (l.distanceSquared(p.getLocation()) > 256) continue;
+            if (from == null || l.distanceSquared(from) <= (double) range * range) return true;
+        }
+        return false;
+    }
+
+    private void deliver(Player p, int wave, String text) {
+        p.sendMessage(Component.text("[Волна " + wave + "] " + text, NamedTextColor.AQUA));
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 0.6f);
+    }
+}
