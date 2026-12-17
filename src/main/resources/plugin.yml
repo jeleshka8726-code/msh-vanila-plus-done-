@@ -3,6 +3,10 @@ version: '1.0'
 main: me.server.survivalplus.SurvivalPlus
 api-version: '26.3'
 commands:
+  mlore:
+    description: Сюжет
+    usage: /mlore <start|status|reset|letter ник|tp 1-5 ник>
+    permission: survivalplus.admin
   daily:
     description: Ежедневная награда
   sit:
