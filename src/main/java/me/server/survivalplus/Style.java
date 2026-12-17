@@ -112,9 +112,9 @@ final class Style implements Listener, CommandExecutor {
 
     // ---------- страницы крафтов ----------
 
-    private static final String[] RECIPES = {"brush", "radio", "radio_iron", "radio_diamond", "antenna"};
-    private static final String[] TITLES = {"Кисть", "Радио", "Железное радио", "Алмазное радио", "Антенна"};
-    private static final int[] GRID = {10, 11, 12, 19, 20, 21, 28, 29, 30};
+    private static final String[] RECIPES = {"brush", "radio", "radio_iron", "radio_diamond", "antenna", "chest_inspector"};
+    private static final String[] TITLES = {"Кисть", "Радио", "Железное радио", "Алмазное радио", "Антенна", "Анализатор сундуков"};
+    private static final int[] GRID = {1, 2, 3, 10, 11, 12, 19, 20, 21};
 
     private static final class Crafts implements InventoryHolder {
         final int page;
@@ -145,14 +145,18 @@ final class Style implements Listener, CommandExecutor {
         ItemStack b = new ItemStack(Material.IRON_BLOCK);
         ItemStack d = new ItemStack(Material.DIAMOND);
         ItemStack[] grid = switch (page) {
-            case 0 -> new ItemStack[]{new ItemStack(Material.BRUSH), new ItemStack(Material.GLOWSTONE_DUST)};
-            case 1 -> new ItemStack[]{i, new ItemStack(Material.COPPER_INGOT), r};
+            case 0 -> new ItemStack[]{null, null, null, null, new ItemStack(Material.BRUSH),
+                    new ItemStack(Material.GLOWSTONE_DUST), null, null, null};
+            case 1 -> new ItemStack[]{i, new ItemStack(Material.COPPER_INGOT), r,
+                    null, null, null, null, null, null};
             case 2 -> new ItemStack[]{i, r, i, b, result("radio"), b, i, r, i};
             case 3 -> new ItemStack[]{null, d, null, d, result("radio_iron"), d, null, d, null};
-            default -> new ItemStack[]{i, i, i, i, new ItemStack(Material.LIGHTNING_ROD), i, i, i, i};
+            case 4 -> new ItemStack[]{i, i, i, i, new ItemStack(Material.LIGHTNING_ROD), i, i, i, i};
+            default -> new ItemStack[]{i, r, i, r, new ItemStack(Material.SPYGLASS), r,
+                    i, new ItemStack(Material.CHEST), i};
         };
         for (int n = 0; n < grid.length; n++) holder.inventory.setItem(GRID[n], grid[n]);
-        holder.inventory.setItem(24, result(RECIPES[page]));
+        holder.inventory.setItem(6, result(RECIPES[page]));
         holder.inventory.setItem(36, nav("prev", "Назад"));
         holder.inventory.setItem(40, nav("exit", "Выйти в меню"));
         holder.inventory.setItem(44, nav("next", "Вперёд"));

@@ -50,6 +50,9 @@ public final class SurvivalPlus extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(story, this);
         getCommand("mlore").setExecutor(story);
         getServer().getPluginManager().registerEvents(new Compass(this), this);
+        ChestHistory chestHistory = new ChestHistory(this);
+        getServer().getPluginManager().registerEvents(chestHistory, this);
+        getCommand("chestlog").setExecutor(chestHistory);
         Style style = new Style(this);
         getServer().getPluginManager().registerEvents(style, this);
         getCommand("menu").setExecutor(style);
