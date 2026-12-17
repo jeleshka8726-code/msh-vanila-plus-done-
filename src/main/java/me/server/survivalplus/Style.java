@@ -1,6 +1,8 @@
 package me.server.survivalplus;
 
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Material;
 import org.bukkit.command.Command;
@@ -52,7 +54,13 @@ final class Style implements Listener, CommandExecutor {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player p)) return true;
         Menu menu = new Menu();
-        menu.inventory = plugin.getServer().createInventory(menu, 27, text("menu-title"));
+        menu.inventory = plugin.getServer().createInventory(menu, 27,
+                // фон из ресурспака: сдвиг, картинка, сдвиг назад, заголовок
+                Component.text()
+                        .append(Component.text("\uF001\uE000\uF002", NamedTextColor.WHITE)
+                                .font(Key.key("survivalplus", "menu")))
+                        .append(text("menu-title"))
+                        .build());
         menu.inventory.setItem(10, icon(Material.DIAMOND, "<aqua>Ежедневная награда"));
         menu.inventory.setItem(12, icon(Material.OAK_STAIRS, "<gold>Сесть"));
         menu.inventory.setItem(14, icon(Material.ENDER_PEARL, "<light_purple>Случайный телепорт"));
