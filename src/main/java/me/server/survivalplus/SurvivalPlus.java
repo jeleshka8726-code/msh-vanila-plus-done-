@@ -38,7 +38,8 @@ public final class SurvivalPlus extends JavaPlugin implements Listener {
         Extras extras = new Extras(this);
         getServer().getPluginManager().registerEvents(extras, this);
         getCommand("sit").setExecutor(extras);
-        getCommand("rtp").setExecutor(extras);\n        getCommand("survival").setExecutor(new SurvivalHelp());
+        getCommand("rtp").setExecutor(extras);
+        getCommand("survival").setExecutor(new SurvivalHelp());
         Lore lore = new Lore(this);
         getServer().getPluginManager().registerEvents(lore, this);
         getCommand("r").setExecutor(lore);
