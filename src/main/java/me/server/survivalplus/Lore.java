@@ -136,12 +136,28 @@ final class Lore implements Listener, CommandExecutor {
         b.getWorld().dropItemNaturally(b.getLocation().add(0.5, 0.2, 0.5), drop);
     }
 
+    // радио из прошлой версии (нотный блок) ломается без остатков
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onOldRadioBreak(BlockBreakEvent e) {
+        Block b = e.getBlock();
+        if (b.getType() != Material.NOTE_BLOCK || !placed(b)) return;
+        e.setDropItems(false);
+        for (Entity near : b.getWorld().getNearbyEntities(b.getLocation().add(0.5, 0.5, 0.5), 0.3, 0.3, 0.3)) {
+            if (near.getPersistentDataContainer().has(radioKey)) near.remove();
+        }
+        set(b, null);
+        if (e.getPlayer().getGameMode() != GameMode.CREATIVE) {
+            b.getWorld().dropItemNaturally(b.getLocation(), item(Material.NOTE_BLOCK, radioKey, "Радио"));
+        }
+    }
+
     // вместо блока ставится модель приёмника и невидимая зона клика
-    private void skin(Block b) {
+    private void skin(Block b, float yaw) {
         String id = id(b);
         b.getWorld().spawn(b.getLocation().add(0.5, 0.5, 0.5), ItemDisplay.class, d -> {
             d.setItemStack(item(Material.NOTE_BLOCK, radioKey, "Радио"));
             d.getPersistentDataContainer().set(radioKey, PersistentDataType.STRING, id);
+            d.setRotation(Math.round(yaw / 45f) * 45f, 0); // лицом к игроку
         });
         b.getWorld().spawn(b.getLocation().add(0.5, 0, 0.5), Interaction.class, i -> {
             i.setInteractionWidth(0.8f);
@@ -190,7 +206,7 @@ final class Lore implements Listener, CommandExecutor {
         touched.put(e.getBlock().getLocation(), e.getPlayer().getName());
         if (is(e.getItemInHand(), radioKey)) {
             set(e.getBlockPlaced(), channel(e.getItemInHand()));
-            skin(e.getBlockPlaced());
+            skin(e.getBlockPlaced(), e.getPlayer().getYaw());
         }
     }
 
