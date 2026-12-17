@@ -196,7 +196,7 @@ final class Compass implements Listener {
             }
             case 22 -> data.set(targetKey, PersistentDataType.INTEGER, 0);
             case 26 -> {
-                plugin.getServer().getScheduler().runTask(plugin, p::closeInventory);
+                plugin.getServer().getScheduler().runTask(plugin, () -> { p.closeInventory(); });
                 return;
             }
             default -> { return; }

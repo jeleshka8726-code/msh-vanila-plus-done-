@@ -185,7 +185,7 @@ final class ChestHistory implements Listener, CommandExecutor {
         holder.inventory.setItem(10, button(Material.HOPPER, "Действие: " + f.action, "Нажми: all → add → remove"));
         holder.inventory.setItem(13, button(Material.PLAYER_HEAD, "Игрок: " + f.player, "Настрой через /chestlog player <ник|all>"));
         holder.inventory.setItem(16, button(Material.CHEST, "Предмет: " + f.item, "Настрой через /chestlog item <материал|all>"));
-        holder.inventory.setItem(22, button(Material.BARRIER, "Сбросить фильтры"));
+        holder.inventory.setItem(22, button(Material.BARRIER, "Сбросить фильтры", "Очистить все фильтры"));
         p.openInventory(holder.inventory);
     }
 
