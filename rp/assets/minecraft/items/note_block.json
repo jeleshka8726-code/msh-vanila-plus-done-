@@ -1,0 +1,1 @@
+{"model": {"type": "minecraft:select", "property": "minecraft:custom_model_data", "cases": [{"when": "radio", "model": {"type": "minecraft:model", "model": "survivalplus:item/radio"}}], "fallback": {"type": "minecraft:model", "model": "minecraft:block/note_block"}}}
