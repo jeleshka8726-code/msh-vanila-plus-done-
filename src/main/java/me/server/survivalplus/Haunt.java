@@ -224,6 +224,7 @@ final class Haunt implements Listener, CommandExecutor {
             case "radio2" -> lore.radios().create(2, 1);
             case "radio3" -> lore.radios().create(3, 1);
             case "antenna" -> lore.radios().antenna();
+            case "antenna2" -> lore.radios().antenna(2);
             case "secret1" -> secret(1);
             case "secret2" -> secret(2);
             case "secret3" -> secret(3);

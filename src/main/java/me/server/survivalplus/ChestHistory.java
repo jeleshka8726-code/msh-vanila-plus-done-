@@ -63,7 +63,7 @@ final class ChestHistory implements Listener, CommandExecutor {
     }
 
     ItemStack inspector() {
-        ItemStack item = new ItemStack(Material.SPYGLASS);
+        ItemStack item = new ItemStack(Material.PAPER);
         item.editMeta(meta -> {
             meta.itemName(Component.text("Анализатор сундуков", NamedTextColor.AQUA));
             meta.lore(List.of(Component.text("ПКМ по сундуку — история", NamedTextColor.GRAY),
@@ -181,11 +181,11 @@ final class ChestHistory implements Listener, CommandExecutor {
     private void openFilters(Player p) {
         Filter f = filter(p);
         FilterMenu holder = new FilterMenu();
-        holder.inventory = plugin.getServer().createInventory(holder, 27, Component.text("Фильтры истории"));
-        holder.inventory.setItem(10, button(Material.HOPPER, "Действие: " + f.action, "Нажми: all → add → remove"));
-        holder.inventory.setItem(13, button(Material.PLAYER_HEAD, "Игрок: " + f.player, "Настрой через /chestlog player <ник|all>"));
-        holder.inventory.setItem(16, button(Material.CHEST, "Предмет: " + f.item, "Настрой через /chestlog item <материал|all>"));
-        holder.inventory.setItem(22, button(Material.BARRIER, "Сбросить фильтры", "Очистить все фильтры"));
+        holder.inventory = plugin.getServer().createInventory(holder, 27, Style.title("filters", "Фильтры истории"));
+        holder.inventory.setItem(10, Style.button("f_action", "Действие: " + f.action, "Нажми: all → add → remove"));
+        holder.inventory.setItem(13, Style.button("f_player", "Игрок: " + f.player, "Настрой через /chestlog player <ник|all>"));
+        holder.inventory.setItem(16, Style.button("f_item", "Предмет: " + f.item, "Настрой через /chestlog item <материал|all>"));
+        holder.inventory.setItem(22, Style.button("f_reset", "Сбросить фильтры", "Очистить все фильтры"));
         p.openInventory(holder.inventory);
     }
 

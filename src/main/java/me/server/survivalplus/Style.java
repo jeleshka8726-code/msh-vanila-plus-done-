@@ -43,6 +43,25 @@ final class Style implements Listener, CommandExecutor {
         }, 20L, 40L);
     }
 
+    // заголовок окна с фоном из ресурспака (шрифт survivalplus:<font>)
+    static Component title(String font, String text) {
+        return Component.text()
+                .append(Component.text("\uF001\uE000\uF002", NamedTextColor.WHITE).font(Key.key("survivalplus", font)))
+                .append(Component.text(text, NamedTextColor.WHITE)).build();
+    }
+
+    // кнопка с собственным значком (модель survivalplus:icon_<model>)
+    static ItemStack button(String model, String name, String... lore) {
+        ItemStack stack = new ItemStack(Material.PAPER);
+        stack.editMeta(m -> {
+            m.setItemModel(new NamespacedKey("survivalplus", "icon_" + model));
+            m.itemName(Component.text(name, NamedTextColor.YELLOW));
+            m.lore(java.util.Arrays.stream(lore).map(line -> (Component) Component.text(line, NamedTextColor.GRAY)
+                    .decoration(TextDecoration.ITALIC, false)).toList());
+        });
+        return stack;
+    }
+
     private Component text(String key) {
         return MiniMessage.miniMessage().deserialize(plugin.getConfig().getString(key, ""));
     }
@@ -112,8 +131,8 @@ final class Style implements Listener, CommandExecutor {
 
     // ---------- страницы крафтов ----------
 
-    private static final String[] RECIPES = {"brush", "radio", "radio_iron", "radio_diamond", "antenna", "chest_inspector"};
-    private static final String[] TITLES = {"Кисть", "Радио", "Железное радио", "Алмазное радио", "Антенна", "Анализатор сундуков"};
+    private static final String[] RECIPES = {"brush", "radio", "radio_iron", "radio_diamond", "antenna", "antenna_iron", "chest_inspector"};
+    private static final String[] TITLES = {"Кисть", "Радио", "Железное радио", "Алмазное радио", "Антенна", "Железная антенна", "Анализатор сундуков"};
     private static final int[] GRID = {1, 2, 3, 10, 11, 12, 19, 20, 21};
 
     private static final class Crafts implements InventoryHolder {
@@ -152,11 +171,12 @@ final class Style implements Listener, CommandExecutor {
             case 2 -> new ItemStack[]{i, r, i, b, result("radio"), b, i, r, i};
             case 3 -> new ItemStack[]{null, d, null, d, result("radio_iron"), d, null, d, null};
             case 4 -> new ItemStack[]{i, i, i, i, new ItemStack(Material.LIGHTNING_ROD), i, i, i, i};
+            case 5 -> new ItemStack[]{b, d, b, i, result("antenna"), i, b, d, b};
             default -> new ItemStack[]{i, r, i, r, new ItemStack(Material.SPYGLASS), r,
                     i, new ItemStack(Material.CHEST), i};
         };
         for (int n = 0; n < grid.length; n++) holder.inventory.setItem(GRID[n], grid[n]);
-        holder.inventory.setItem(6, result(RECIPES[page]));
+        holder.inventory.setItem(15, result(RECIPES[page]));
         holder.inventory.setItem(36, nav("prev", "Назад"));
         holder.inventory.setItem(40, nav("exit", "Выйти в меню"));
         holder.inventory.setItem(44, nav("next", "Вперёд"));
