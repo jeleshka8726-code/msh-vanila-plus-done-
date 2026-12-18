@@ -182,11 +182,22 @@ final class ChestHistory implements Listener, CommandExecutor {
         Filter f = filter(p);
         FilterMenu holder = new FilterMenu();
         holder.inventory = plugin.getServer().createInventory(holder, 27, Style.title("filters", "Фильтры истории"));
-        holder.inventory.setItem(10, Style.button("f_action", "Действие: " + f.action, "Нажми: all → add → remove"));
-        holder.inventory.setItem(13, Style.button("f_player", "Игрок: " + f.player, "Настрой через /chestlog player <ник|all>"));
-        holder.inventory.setItem(16, Style.button("f_item", "Предмет: " + f.item, "Настрой через /chestlog item <материал|all>"));
-        holder.inventory.setItem(22, Style.button("f_reset", "Сбросить фильтры", "Очистить все фильтры"));
+        holder.inventory.setItem(10, plainButton("f_action", "Действие: " + f.action, "Нажми: all → add → remove"));
+        holder.inventory.setItem(13, plainButton("f_player", "Игрок: " + f.player, "Настрой через /chestlog player <ник|all>"));
+        holder.inventory.setItem(16, plainButton("f_item", "Предмет: " + f.item, "Настрой через /chestlog item <материал|all>"));
+        holder.inventory.setItem(22, plainButton("f_reset", "Сбросить фильтры", "Очистить все фильтры"));
         p.openInventory(holder.inventory);
+    }
+
+    // Стандартные иконки вместо кастомных моделей; фон меню остаётся ресурс-паковым.
+    private ItemStack plainButton(String model, String name, String... lore) {
+        ItemStack item = new ItemStack(Material.PAPER);
+        item.editMeta(m -> {
+            m.itemName(Component.text(name, NamedTextColor.WHITE));
+            m.lore(Arrays.stream(lore).map(line -> (Component) Component.text(line, NamedTextColor.GRAY)
+                    .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)).toList());
+        });
+        return item;
     }
 
     private ItemStack button(Material material, String name, String lore) {
