@@ -16,3 +16,5 @@ motd: "<gold><bold>Сервер друзей</bold></gold><newline><gray>Выж�
 tab-header: "<gold><bold>Сервер друзей</bold></gold>"
 tab-footer: "<gray>/menu - меню сервера"
 menu-title: "Меню сервера"
+# Потолок радиуса радио (блоков)
+radio-max-range: 4000

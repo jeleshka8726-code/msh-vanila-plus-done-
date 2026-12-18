@@ -57,7 +57,7 @@ final class Radio implements Listener, CommandExecutor {
     private static final double[][] ANTENNA_SPOTS = {{-.35, -.35}, {.35, -.35}, {-.35, .35}, {.35, .35}, {0, 0}};
 
     private final SurvivalPlus plugin;
-    private final NamespacedKey radioKey, tierKey, antennaKey, ironRecipe, diamondRecipe, ironAntennaRecipe;
+    private final NamespacedKey radioKey, tierKey, antennaKey, ironRecipe, diamondRecipe, ironAntennaRecipe, partKey;
     private final File file, extraFile;
     private final YamlConfiguration data, extra; // волна; уровень и антенны
 
@@ -69,6 +69,7 @@ final class Radio implements Listener, CommandExecutor {
         ironRecipe = new NamespacedKey(plugin, "radio_iron");
         diamondRecipe = new NamespacedKey(plugin, "radio_diamond");
         ironAntennaRecipe = new NamespacedKey(plugin, "antenna_iron");
+        partKey = new NamespacedKey(plugin, "antenna_part");
         file = new File(plugin.getDataFolder(), "radios.yml");
         extraFile = new File(plugin.getDataFolder(), "radio-levels.yml");
         data = YamlConfiguration.loadConfiguration(file);
@@ -121,10 +122,17 @@ final class Radio implements Listener, CommandExecutor {
 
     // обычная антенна даёт +100, железная +250
     private int bonus(String id) {
-        return 100 * extra.getInt(id + ".ant", 0) + 250 * extra.getInt(id + ".iron", 0);
+        return 100 * Math.min(extra.getInt(id + ".ant", 0), 5) + 250 * Math.min(extra.getInt(id + ".iron", 0), MAX_IRON);
+    }
+
+    // потолок радиуса (config.yml: radio-max-range)
+    private int maxRange(String id) {
+        return Math.min(range(placedTier(id), bonus(id)), plugin.getConfig().getInt("radio-max-range", 4000));
     }
 
     // на обычное и железное радио встаёт одна антенна, на алмазное до пяти
+    private static final int MAX_IRON = 4;
+
     private static int maxAntennas(int tier) {
         return tier == 3 ? 5 : 1;
     }
@@ -225,7 +233,7 @@ final class Radio implements Listener, CommandExecutor {
     }
 
     private int placedRange(String id) {
-        return effective(extra.getInt(id + ".range", 0), range(placedTier(id), bonus(id)));
+        return effective(extra.getInt(id + ".range", 0), maxRange(id));
     }
 
     private Component signed(int sign, String name, Player p, String text) {
@@ -291,7 +299,7 @@ final class Radio implements Listener, CommandExecutor {
     }
 
     private int antennas(String id) {
-        return extra.getInt(id + ".ant", 0);
+        return extra.getInt(id + ".ant", 0) + extra.getInt(id + ".iron", 0);
     }
 
     private void save() {
@@ -309,7 +317,12 @@ final class Radio implements Listener, CommandExecutor {
     }
 
     private void spawnModel(Location at, ItemStack stack, float scale, float yaw, String id) {
+        spawnModel(at, stack, scale, yaw, id, false);
+    }
+
+    private void spawnModel(Location at, ItemStack stack, float scale, float yaw, String id, boolean part) {
         at.getWorld().spawn(at, ItemDisplay.class, d -> {
+            if (part) d.getPersistentDataContainer().set(partKey, PersistentDataType.INTEGER, 1);
             d.setItemStack(stack);
             var t = d.getTransformation();
             t.getScale().set(scale);
@@ -372,23 +385,41 @@ final class Radio implements Listener, CommandExecutor {
         if (isAntenna(held)) {
             int tier = placedTier(id);
             int type = antennaType(held);
-            int count = antennas(id);
-            if (count >= maxAntennas(tier)) {
-                p.sendActionBar(Component.text("Больше антенн не поставить (максимум " + maxAntennas(tier) + ")", NamedTextColor.RED));
-            } else {
-                if (tier == 3) {
-                    Location at = b.getLocation().add(0.5 + ANTENNA_SPOTS[count][0], 0.875 + 0.5, 0.5 + ANTENNA_SPOTS[count][1]);
-                    spawnModel(at, antenna(type), 1f, 0f, id);
-                } else {
-                    spawnModel(b.getLocation().add(0.5, 0.5, 0.5), extension(tier, type), 1f,
-                            (float) extra.getDouble(id + ".yaw", 0), id);
+            int regular = extra.getInt(id + ".ant", 0);
+            int iron = extra.getInt(id + ".iron", 0);
+            int total = regular + iron;
+            if (tier == 3) {
+                if (total >= maxAntennas(3)) {
+                    p.sendActionBar(Component.text("Больше антенн не поставить (максимум 5)", NamedTextColor.RED));
+                    return;
                 }
-                String slot = type == 1 ? ".ant" : ".iron";
-                extra.set(id + slot, extra.getInt(id + slot, 0) + 1);
-                save();
-                if (p.getGameMode() != GameMode.CREATIVE) held.setAmount(held.getAmount() - 1);
-                p.sendActionBar(Component.text("Антенн: " + (count + 1) + " · дальность " + placedRange(id), NamedTextColor.GOLD));
+                if (type == 2 && iron >= MAX_IRON) {
+                    p.sendActionBar(Component.text("Железных антенн не больше " + MAX_IRON, NamedTextColor.RED));
+                    return;
+                }
+                Location at = b.getLocation().add(0.5 + ANTENNA_SPOTS[total][0], 0.875 + 0.5, 0.5 + ANTENNA_SPOTS[total][1]);
+                spawnModel(at, antenna(type), 1f, 0f, id, true);
+            } else {
+                if (total >= 1) {
+                    int installed = regular > 0 ? 1 : 2;
+                    if (installed == type) {
+                        p.sendActionBar(Component.text("Такая антенна уже стоит", NamedTextColor.RED));
+                        return;
+                    }
+                    // замена: старая антенна снимается и выпадает
+                    clearAntennas(b);
+                    extra.set(id + ".ant", 0);
+                    extra.set(id + ".iron", 0);
+                    b.getWorld().dropItemNaturally(b.getLocation().add(0.5, 1, 0.5), antenna(installed));
+                }
+                spawnModel(b.getLocation().add(0.5, 0.5, 0.5), extension(tier, type), 1f,
+                        (float) extra.getDouble(id + ".yaw", 0), id, true);
             }
+            String slot = type == 1 ? ".ant" : ".iron";
+            extra.set(id + slot, extra.getInt(id + slot, 0) + 1);
+            save();
+            if (p.getGameMode() != GameMode.CREATIVE) held.setAmount(held.getAmount() - 1);
+            p.sendActionBar(Component.text("Антенна установлена · дальность " + placedRange(id), NamedTextColor.GOLD));
             return;
         }
         if (p.isSneaking()) {
@@ -412,6 +443,12 @@ final class Radio implements Listener, CommandExecutor {
         remove(b, p.getGameMode() != GameMode.CREATIVE);
     }
 
+    private void clearAntennas(Block b) {
+        for (Entity near : b.getWorld().getNearbyEntities(b.getLocation().add(0.5, 1, 0.5), 1, 1.5, 1)) {
+            if (b.equals(radioBlock(near)) && near.getPersistentDataContainer().has(partKey)) near.remove();
+        }
+    }
+
     private void remove(Block b, boolean drop) {
         String id = id(b);
         List<ItemStack> drops = new ArrayList<>();
@@ -419,8 +456,8 @@ final class Radio implements Listener, CommandExecutor {
         drops.add(withSettings(create(placedTier(id), keep == 1 ? data.getInt(id, 1) : 1),
                 extra.getInt(id + ".range", 0), keep, extra.getInt(id + ".sign", 0),
                 extra.getString(id + ".name", "")));
-        for (int i = 0; i < extra.getInt(id + ".ant", 0); i++) drops.add(antenna(1));
-        for (int i = 0; i < extra.getInt(id + ".iron", 0); i++) drops.add(antenna(2));
+        for (int i = 0; i < Math.min(extra.getInt(id + ".ant", 0), 5); i++) drops.add(antenna(1));
+        for (int i = 0; i < Math.min(extra.getInt(id + ".iron", 0), MAX_IRON); i++) drops.add(antenna(2));
         for (Entity near : b.getWorld().getNearbyEntities(b.getLocation().add(0.5, 1, 0.5), 1, 1.5, 1)) {
             if (b.equals(radioBlock(near))) near.remove();
         }
@@ -543,7 +580,7 @@ final class Radio implements Listener, CommandExecutor {
         String[] signs = {"анонимно", "ник игрока", "название станции"};
         menu.inventory.setItem(10, Style.button("r_minus", "Радиус −50"));
         menu.inventory.setItem(11, Style.button("r_range", "Радиус: " + placedRange(id),
-                "Максимум: " + range(placedTier(id), bonus(id))));
+                "Максимум: " + maxRange(id)));
         menu.inventory.setItem(12, Style.button("r_plus", "Радиус +50"));
         menu.inventory.setItem(14, Style.button(extra.getInt(id + ".keep", 1) == 1 ? "r_keep_on" : "r_keep_off",
                 "Сохранять волну: " + (extra.getInt(id + ".keep", 1) == 1 ? "да" : "нет")));
@@ -572,7 +609,7 @@ final class Radio implements Listener, CommandExecutor {
             plugin.getServer().getScheduler().runTask(plugin, () -> p.closeInventory());
             return;
         }
-        int max = range(placedTier(id), bonus(id));
+        int max = maxRange(id);
         switch (e.getSlot()) {
             case 10 -> extra.set(id + ".range", Math.max(50, placedRange(id) - 50));
             case 12 -> {
