@@ -2,6 +2,7 @@ package me.server.survivalplus;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.key.Key;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -59,14 +60,16 @@ final class Extras implements Listener, CommandExecutor {
     private void openRtpMenu(Player p) {
         RtpMenu menu = new RtpMenu();
         menu.inventory = plugin.getServer().createInventory(menu, 27,
-                Component.text("Случайная телепортация", NamedTextColor.GOLD));
+                Component.text().append(Component.text("\uF001\uE002\uF002", NamedTextColor.WHITE)
+                        .font(Key.key("survivalplus", "rtp")))
+                        .append(Component.text("СЛУЧАЙНЫЙ ТЕЛЕПОРТ", NamedTextColor.WHITE)).build());
         ItemStack normal = new ItemStack(Material.GRASS_BLOCK);
-        normal.editMeta(m -> { m.itemName(Component.text("Обычный мир", NamedTextColor.GREEN));
-            m.lore(List.of(Component.text("Найти безопасное место", NamedTextColor.GRAY)));
+        normal.editMeta(m -> { m.itemName(Component.text("Обычный мир", NamedTextColor.WHITE));
+            m.lore(List.of(Component.text("Найти безопасное место", NamedTextColor.WHITE)));
             m.setItemModel(new NamespacedKey("survivalplus", "icon_rtp")); });
         ItemStack nether = new ItemStack(Material.NETHERRACK);
-        nether.editMeta(m -> { m.itemName(Component.text("Незер", NamedTextColor.RED));
-            m.lore(List.of(Component.text("Найти безопасное место в Незере", NamedTextColor.GRAY)));
+        nether.editMeta(m -> { m.itemName(Component.text("Незер", NamedTextColor.WHITE));
+            m.lore(List.of(Component.text("Найти безопасное место в Незере", NamedTextColor.WHITE)));
             m.setItemModel(new NamespacedKey("survivalplus", "icon_rtp_nether")); });
         menu.inventory.setItem(11, normal);
         menu.inventory.setItem(15, nether);
