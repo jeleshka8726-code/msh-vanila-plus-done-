@@ -175,6 +175,13 @@ final class Radio implements Listener, CommandExecutor {
         return stack;
     }
 
+    // на алмазном радио железная антенна стоит с короткой ножкой
+    private ItemStack placedAntenna(int type) {
+        ItemStack stack = new ItemStack(Material.LIGHTNING_ROD);
+        stack.editMeta(m -> m.setItemModel(new NamespacedKey("survivalplus", type == 1 ? "antenna" : "antenna_iron_s")));
+        return stack;
+    }
+
     private int antennaType(ItemStack s) {
         return s.getItemMeta().getPersistentDataContainer().getOrDefault(antennaKey, PersistentDataType.INTEGER, 1);
     }
@@ -398,7 +405,7 @@ final class Radio implements Listener, CommandExecutor {
                     return;
                 }
                 Location at = b.getLocation().add(0.5 + ANTENNA_SPOTS[total][0], 0.875 + 0.5, 0.5 + ANTENNA_SPOTS[total][1]);
-                spawnModel(at, antenna(type), 1f, 0f, id, true);
+                spawnModel(at, placedAntenna(type), 1f, 0f, id, true);
             } else {
                 if (total >= 1) {
                     int installed = regular > 0 ? 1 : 2;
