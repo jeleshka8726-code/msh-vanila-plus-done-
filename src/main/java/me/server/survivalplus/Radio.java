@@ -400,9 +400,9 @@ final class Radio implements Listener, CommandExecutor {
             } else {
                 double[][] spots = iron ? NETHERITE_ANTENNA_SPOTS : DIAMOND_ANTENNA_SPOTS;
                 double top = iron ? (17.0 / 16.0 * 1.45) : 0.875;
-                Location at = b.getLocation().add(0.5 + spots[count][0], top + (iron ? 0.58 : 0.5),
+                Location at = b.getLocation().add(0.5 + spots[count][0], top + 0.5,
                         0.5 + spots[count][1]);
-                spawnModel(at, iron ? ironAntenna() : antenna(), iron ? 1.35f : 1f, 0f, id);
+                spawnModel(at, iron ? ironAntenna() : antenna(), iron ? 1.15f : 1f, 0f, id);
                 extra.set(id + ".ant", count + 1);
                 save();
                 if (p.getGameMode() != GameMode.CREATIVE) held.setAmount(held.getAmount() - 1);
