@@ -2,7 +2,6 @@ package me.server.survivalplus;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.key.Key;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
@@ -40,16 +39,6 @@ final class ChestHistory implements Listener, CommandExecutor {
         Inventory inventory;
         @Override public Inventory getInventory() { return inventory; }
     }
-    private static final class HistoryMenu implements InventoryHolder {
-        final String location;
-        final int page;
-        final List<String> rows;
-        Inventory inventory;
-        HistoryMenu(String location, int page, List<String> rows) {
-            this.location = location; this.page = page; this.rows = rows;
-        }
-        @Override public Inventory getInventory() { return inventory; }
-    }
 
     private final SurvivalPlus plugin;
     private final NamespacedKey itemKey;
@@ -74,11 +63,11 @@ final class ChestHistory implements Listener, CommandExecutor {
     }
 
     ItemStack inspector() {
-        ItemStack item = new ItemStack(Material.PAPER);
+        ItemStack item = new ItemStack(Material.SPYGLASS);
         item.editMeta(meta -> {
             meta.itemName(Component.text("Анализатор сундуков", NamedTextColor.AQUA));
-            meta.lore(List.of(Component.text("ПКМ по сундуку — история", NamedTextColor.WHITE),
-                    Component.text("Shift + ПКМ — фильтры", NamedTextColor.WHITE)));
+            meta.lore(List.of(Component.text("ПКМ по сундуку — история", NamedTextColor.GRAY),
+                    Component.text("Shift + ПКМ — фильтры", NamedTextColor.GRAY)));
             meta.setItemModel(new NamespacedKey("survivalplus", "chest_inspector"));
             meta.getPersistentDataContainer().set(itemKey, PersistentDataType.BYTE, (byte) 1);
         });
@@ -169,78 +158,30 @@ final class ChestHistory implements Listener, CommandExecutor {
 
     private void show(Player p, Block block) {
         org.bukkit.configuration.file.YamlConfiguration yaml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(file);
-        List<String> source = yaml.getStringList("containers." + key(block));
+        List<String> rows = yaml.getStringList("containers." + key(block));
         Filter f = filter(p);
-        List<String> rows = new ArrayList<>();
-        ListIterator<String> it = source.listIterator(source.size());
-        while (it.hasPrevious()) {
-            String row = it.previous();
-            String[] a = row.split("\\t", -1);
+        p.sendMessage(Component.text("История контейнера (" + rows.size() + " записей)", NamedTextColor.GOLD));
+        int shown = 0;
+        ListIterator<String> it = rows.listIterator(rows.size());
+        while (it.hasPrevious() && shown < 10) {
+            String[] a = it.previous().split("\t", -1);
             if (a.length < 7) continue;
             if (!f.action.equals("all") && !f.action.equalsIgnoreCase(a[3])) continue;
             if (!f.player.equals("all") && !f.player.equalsIgnoreCase(a[2])) continue;
             if (!f.item.equals("all") && !f.item.equalsIgnoreCase(a[4])) continue;
-            rows.add(row);
+            p.sendMessage(Component.text(DATE.format(Instant.ofEpochMilli(Long.parseLong(a[0]))) + "  ", NamedTextColor.DARK_GRAY)
+                    .append(Component.text(a[2] + " ", NamedTextColor.YELLOW))
+                    .append(Component.text(a[3].equals("ADD") ? "положил " : "забрал ", a[3].equals("ADD") ? NamedTextColor.GREEN : NamedTextColor.RED))
+                    .append(Component.text(a[5] + "x " + a[4], NamedTextColor.WHITE)));
+            shown++;
         }
-        openHistory(p, key(block), rows, 0);
-    }
-
-    private void openHistory(Player p, String location, List<String> rows, int page) {
-        HistoryMenu holder = new HistoryMenu(location, page, rows);
-        holder.inventory = plugin.getServer().createInventory(holder, 27,
-                Component.text().append(Component.text("\uF001\uE004\uF002", NamedTextColor.WHITE)
-                        .font(Key.key("survivalplus", "chest_history")))
-                        .append(Component.text("ИСТОРИЯ СУНДУКА  " + (page + 1), NamedTextColor.WHITE)).build());
-        int start = page * 21;
-        for (int slot = 0; slot < 21 && start + slot < rows.size(); slot++) {
-            String[] a = rows.get(start + slot).split("\\t", -1);
-            if (a.length < 7) continue;
-            Material material = Material.matchMaterial(a[4]);
-            if (material == null || material.isAir()) material = Material.PAPER;
-            ItemStack item = new ItemStack(material, Math.max(1, Math.min(64, Integer.parseInt(a[5]))));
-            String action = a[3].equalsIgnoreCase("ADD") ? "Положил" : "Забрал";
-            String timestamp;
-            try { timestamp = DATE.format(Instant.ofEpochMilli(Long.parseLong(a[0]))); }
-            catch (Exception ignored) { timestamp = "Неизвестно"; }
-            item.editMeta(meta -> {
-                meta.itemName(Component.text(a[4].toLowerCase(Locale.ROOT).replace('_', ' '), NamedTextColor.WHITE));
-                meta.lore(List.of(
-                        Component.text("Игрок: " + a[2], NamedTextColor.WHITE),
-                        Component.text("Действие: " + action, NamedTextColor.WHITE),
-                        Component.text("Количество: " + a[5], NamedTextColor.WHITE),
-                        Component.text("Время: " + timestamp, NamedTextColor.WHITE)));
-            });
-            holder.inventory.setItem(slot, item);
-        }
-        holder.inventory.setItem(21, button(Material.ARROW, "Назад", "Предыдущая страница"));
-        holder.inventory.setItem(22, button(Material.HOPPER, "Фильтры", "Настроить историю"));
-        holder.inventory.setItem(23, button(Material.ARROW, "Вперёд", "Следующая страница"));
-        holder.inventory.setItem(26, button(Material.BARRIER, "Закрыть", "Закрыть историю"));
-        p.openInventory(holder.inventory);
-    }
-
-    @EventHandler public void onHistoryClick(InventoryClickEvent e) {
-        if (!(e.getInventory().getHolder() instanceof HistoryMenu menu)) return;
-        e.setCancelled(true);
-        if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != e.getInventory()) return;
-        int slot = e.getSlot();
-        if (slot == 21 && menu.page > 0) openHistory(p, menu.location, menu.rows, menu.page - 1);
-        else if (slot == 22) openFilters(p);
-        else if (slot == 23 && (menu.page + 1) * 21 < menu.rows.size()) openHistory(p, menu.location, menu.rows, menu.page + 1);
-        else if (slot == 26) p.closeInventory();
-    }
-
-    @EventHandler public void onHistoryDrag(InventoryDragEvent e) {
-        if (e.getInventory().getHolder() instanceof HistoryMenu) e.setCancelled(true);
+        if (shown == 0) p.sendMessage(Component.text("Записей по текущим фильтрам нет.", NamedTextColor.GRAY));
     }
 
     private void openFilters(Player p) {
         Filter f = filter(p);
         FilterMenu holder = new FilterMenu();
-        holder.inventory = plugin.getServer().createInventory(holder, 27,
-                Component.text().append(Component.text("\uF001\uE003\uF002", NamedTextColor.WHITE)
-                        .font(Key.key("survivalplus", "chest_filters")))
-                        .append(Component.text("ФИЛЬТРЫ ИСТОРИИ СУНДУКА", NamedTextColor.WHITE)).build());
+        holder.inventory = plugin.getServer().createInventory(holder, 27, Component.text("Фильтры истории"));
         holder.inventory.setItem(10, button(Material.HOPPER, "Действие: " + f.action, "Нажми: all → add → remove"));
         holder.inventory.setItem(13, button(Material.PLAYER_HEAD, "Игрок: " + f.player, "Настрой через /chestlog player <ник|all>"));
         holder.inventory.setItem(16, button(Material.CHEST, "Предмет: " + f.item, "Настрой через /chestlog item <материал|all>"));
@@ -251,8 +192,8 @@ final class ChestHistory implements Listener, CommandExecutor {
     private ItemStack button(Material material, String name, String lore) {
         ItemStack item = new ItemStack(material);
         item.editMeta(m -> {
-            m.itemName(Component.text(name, NamedTextColor.WHITE));
-            m.lore(List.of(Component.text(lore, NamedTextColor.WHITE)));
+            m.itemName(Component.text(name, NamedTextColor.YELLOW));
+            m.lore(List.of(Component.text(lore, NamedTextColor.GRAY)));
         });
         return item;
     }
@@ -278,10 +219,10 @@ final class ChestHistory implements Listener, CommandExecutor {
             return true;
         }
         if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
-            p.sendMessage(Component.text("/chestlog give — получить анализатор", NamedTextColor.WHITE));
-            p.sendMessage(Component.text("/chestlog action <all|add|remove>", NamedTextColor.WHITE));
-            p.sendMessage(Component.text("/chestlog player <ник|all>", NamedTextColor.WHITE));
-            p.sendMessage(Component.text("/chestlog item <материал|all>", NamedTextColor.WHITE));
+            p.sendMessage(Component.text("/chestlog give — получить анализатор", NamedTextColor.YELLOW));
+            p.sendMessage(Component.text("/chestlog action <all|add|remove>", NamedTextColor.YELLOW));
+            p.sendMessage(Component.text("/chestlog player <ник|all>", NamedTextColor.YELLOW));
+            p.sendMessage(Component.text("/chestlog item <материал|all>", NamedTextColor.YELLOW));
             return true;
         }
         switch (args[0].toLowerCase(Locale.ROOT)) {

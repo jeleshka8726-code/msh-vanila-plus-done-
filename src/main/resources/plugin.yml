@@ -20,25 +20,18 @@ commands:
     description: Сесть
   rtp:
     description: Случайный телепорт
-    usage: /rtp [normal|nether]
-  survival:
-    description: Справка SurvivalPlus
-    usage: /survival help [events]
   r:
     description: Сказать по радио
     usage: /r <текст>
   menu:
     description: Меню сервера
-  chestlog:
-    description: История содержимого сундуков
-    usage: /chestlog <give|action|player|item|clear>
   mevent:
     description: Вызвать событие
     usage: /mevent <1-30|random> [ник]
     permission: survivalplus.admin
   mgive:
     description: Выдать предмет
-    usage: /mgive <brush|radio|radio2|radio3|radio4|antenna|iron_antenna|secret1|secret2|secret3> [ник]
+    usage: /mgive <brush|radio|radio2|radio3|antenna|secret1|secret2|secret3> [ник]
     permission: survivalplus.admin
 permissions:
   survivalplus.admin:
