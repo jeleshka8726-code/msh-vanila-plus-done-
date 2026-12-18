@@ -154,12 +154,12 @@ final class Compass implements Listener {
         for (int i = 0; i < 3; i++) {
             String saved = getString(p, marks[i]);
             boolean active = get(p, selectedKey) == i + 1;
-            ItemStack icon = plainButton("c_mark" + (i + 1),
+            ItemStack icon = plainButton(new Material[]{Material.MAP, Material.COMPASS, Material.RECOVERY_COMPASS}[i],
                     (active ? "▶ " : "") + "Метка " + (i + 1),
                     saved == null ? "Пустой слот — нажми, чтобы выбрать" : "Метка сохранена — нажми, чтобы выбрать");
             menu.inventory.setItem(10 + i * 2, icon);
         }
-        menu.inventory.setItem(22, plainButton("prev", "Назад", "Вернуться к компасу"));
+        menu.inventory.setItem(22, plainButton(Material.ARROW, "Назад", "Вернуться к компасу"));
         p.openInventory(menu.inventory);
     }
 
@@ -169,18 +169,18 @@ final class Compass implements Listener {
         int selected = Math.max(1, Math.min(3, get(p, selectedKey)));
         int target = get(p, targetKey);
         inv.clear();
-        inv.setItem(10, plainButton("c_mode", "Координаты: " + modes[mode], "Нажми, чтобы переключить режим"));
-        inv.setItem(14, plainButton("c_pick", "Выбрать метку", "Открыть список трёх меток"));
-        inv.setItem(12, plainButton("c_save", "Сохранить метку " + selected, "Запомнить текущие координаты"));
-        inv.setItem(16, plainButton("c_target", "Цель: " + targetName(target), "Переключить стрелку между метками и смертью"));
-        inv.setItem(18, plainButton("c_delete", "Удалить метку " + selected, "Удаляет только выбранную метку"));
-        inv.setItem(22, plainButton("c_unpin", "Снять закрепление", "Отключить стрелку, метки останутся"));
-        inv.setItem(26, plainButton("exit", "Закрыть"));
+        inv.setItem(10, plainButton(Material.CLOCK, "Координаты: " + modes[mode], "Нажми, чтобы переключить режим"));
+        inv.setItem(14, plainButton(Material.MAP, "Выбрать метку", "Открыть список трёх меток"));
+        inv.setItem(12, plainButton(Material.NAME_TAG, "Сохранить метку " + selected, "Запомнить текущие координаты"));
+        inv.setItem(16, plainButton(Material.COMPASS, "Цель: " + targetName(target), "Переключить стрелку между метками и смертью"));
+        inv.setItem(18, plainButton(Material.BARRIER, "Удалить метку " + selected, "Удаляет только выбранную метку"));
+        inv.setItem(22, plainButton(Material.GRAY_DYE, "Снять закрепление", "Отключить стрелку, метки останутся"));
+        inv.setItem(26, plainButton(Material.OAK_DOOR, "Закрыть"));
     }
 
     // Обычные предметы без кастомных иконок; фон окна задаётся отдельно через шрифт.
-    private ItemStack plainButton(String model, String name, String... lore) {
-        ItemStack stack = new ItemStack(Material.PAPER);
+    private ItemStack plainButton(Material material, String name, String... lore) {
+        ItemStack stack = new ItemStack(material);
         stack.editMeta(m -> {
             m.itemName(Component.text(name, NamedTextColor.WHITE));
             m.lore(Arrays.stream(lore).map(line -> (Component) Component.text(line, NamedTextColor.GRAY)
