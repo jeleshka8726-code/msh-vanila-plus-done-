@@ -56,7 +56,7 @@ public final class SurvivalPlus extends JavaPlugin implements Listener {
         Style style = new Style(this);
         getServer().getPluginManager().registerEvents(style, this);
         getCommand("menu").setExecutor(style);
-        CustomMenus customMenus = new CustomMenus(this);
+        CustomMenus customMenus = new CustomMenus(this, lore, haunt);
         getServer().getPluginManager().registerEvents(customMenus, this);
         getCommand("custom").setExecutor(customMenus);
         getCommand("admin").setExecutor(customMenus);
