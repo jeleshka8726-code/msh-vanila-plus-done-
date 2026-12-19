@@ -1,5 +1,6 @@
 package me.server.survivalplus;
 
+import net.kyori.adventure.inventory.Book;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -20,7 +21,11 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
+import org.bukkit.configuration.file.YamlConfiguration;
+
+import java.io.File;
 import java.util.List;
+import java.util.Set;
 
 // название в списке серверов, оформление таба и меню
 final class Style implements Listener, CommandExecutor {
@@ -28,6 +33,7 @@ final class Style implements Listener, CommandExecutor {
 
     private static final class Menu implements InventoryHolder {
         Inventory inventory;
+        List<String> commands; // для окна команд
         @Override
         public Inventory getInventory() {
             return inventory;
@@ -48,6 +54,17 @@ final class Style implements Listener, CommandExecutor {
         return Component.text()
                 .append(Component.text("\uF001\uE000\uF002", NamedTextColor.WHITE).font(Key.key("survivalplus", font)))
                 .append(Component.text(text, NamedTextColor.WHITE)).build();
+    }
+
+    // обычный предмет Minecraft в качестве кнопки
+    static ItemStack plain(Material material, String name, String... lore) {
+        ItemStack stack = new ItemStack(material);
+        stack.editMeta(m -> {
+            m.itemName(Component.text(name, NamedTextColor.YELLOW));
+            m.lore(java.util.Arrays.stream(lore).map(line -> (Component) Component.text(line, NamedTextColor.GRAY)
+                    .decoration(TextDecoration.ITALIC, false)).toList());
+        });
+        return stack;
     }
 
     // кнопка с собственным значком (модель survivalplus:icon_<model>)
@@ -82,11 +99,9 @@ final class Style implements Listener, CommandExecutor {
                                 .font(Key.key("survivalplus", "menu")))
                         .append(text("menu-title").colorIfAbsent(NamedTextColor.WHITE))
                         .build());
-        menu.inventory.setItem(10, icon(Material.DIAMOND, "daily", "<aqua>Ежедневная награда"));
-        menu.inventory.setItem(12, icon(Material.OAK_STAIRS, "sit", "<gold>Сесть"));
-        menu.inventory.setItem(14, icon(Material.ENDER_PEARL, "rtp", "<light_purple>Случайный телепорт"));
-        menu.inventory.setItem(16, icon(Material.BOOK, "craft", "<green>Крафты",
-                "<gray>Кисть, радио и антенна"));
+        menu.inventory.setItem(11, plain(Material.CRAFTING_TABLE, "Рецепты", "Кисть, радио, антенны и другое"));
+        menu.inventory.setItem(13, plain(Material.COMMAND_BLOCK, "Команды", "Что можно писать на сервере"));
+        menu.inventory.setItem(15, plain(Material.WRITTEN_BOOK, "Инфо", "Список обновлений по датам"));
         p.openInventory(menu.inventory);
         return true;
     }
@@ -107,21 +122,91 @@ final class Style implements Listener, CommandExecutor {
         if (!(e.getInventory().getHolder() instanceof Menu)) return;
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != e.getInventory()) return;
-        String command = switch (e.getSlot()) {
-            case 10 -> "survivalplus:daily";
-            case 12 -> "survivalplus:sit";
-            case 14 -> "survivalplus:rtp";
-            case 16 -> {
-                plugin.getServer().getScheduler().runTask(plugin, () -> crafts(p, 0));
-                yield null;
-            }
-            default -> null;
-        };
-        if (command == null) return;
+        Menu menu = (Menu) e.getInventory().getHolder();
+        int slot = e.getSlot();
         plugin.getServer().getScheduler().runTask(plugin, () -> {
-            p.closeInventory();
-            p.performCommand(command);
+            if (menu.commands == null) {
+                if (slot == 11) crafts(p, 0);
+                else if (slot == 13) openCommands(p);
+                else if (slot == 15) {
+                    p.closeInventory();
+                    info(p);
+                }
+            } else if (slot == 22) {
+                p.performCommand("survivalplus:menu");
+            } else if (slot >= 10 && slot - 10 < menu.commands.size()) {
+                String name = menu.commands.get(slot - 10);
+                if (RUNNABLE.contains(name)) {
+                    p.closeInventory();
+                    p.performCommand("survivalplus:" + name);
+                }
+            }
         });
+    }
+
+    // ---------- команды и инфо ----------
+
+    private static final Set<String> RUNNABLE = Set.of("daily", "sit", "rtp");
+
+    private Material commandIcon(String name) {
+        return switch (name) {
+            case "daily" -> Material.DIAMOND;
+            case "sit" -> Material.OAK_STAIRS;
+            case "rtp" -> Material.ENDER_PEARL;
+            case "r" -> Material.NOTE_BLOCK;
+            case "rname" -> Material.NAME_TAG;
+            case "chestlog" -> Material.CHEST;
+            default -> Material.PAPER;
+        };
+    }
+
+    // список берётся из plugin.yml: команды с правами (для админов) не показываются
+    private void openCommands(Player p) {
+        Menu menu = new Menu();
+        menu.commands = new java.util.ArrayList<>();
+        menu.inventory = plugin.getServer().createInventory(menu, 27, title("menu", "Команды"));
+        var all = plugin.getDescription().getCommands();
+        for (String name : new java.util.TreeSet<>(all.keySet())) {
+            var data = all.get(name);
+            if (data.containsKey("permission") || name.equals("menu") || menu.commands.size() >= 7) continue;
+            menu.commands.add(name);
+            String description = String.valueOf(data.getOrDefault("description", ""));
+            String usage = String.valueOf(data.getOrDefault("usage", "/" + name));
+            boolean runs = RUNNABLE.contains(name);
+            menu.inventory.setItem(9 + menu.commands.size(), runs
+                    ? plain(commandIcon(name), "/" + name, description, usage, "Нажми, чтобы выполнить")
+                    : plain(commandIcon(name), "/" + name, description, usage));
+        }
+        menu.inventory.setItem(22, plain(Material.ARROW, "Назад"));
+        p.openInventory(menu.inventory);
+    }
+
+    // список обновлений: changelog.yml в папке плагина, одна страница на дату
+    private void info(Player p) {
+        File file = new File(plugin.getDataFolder(), "changelog.yml");
+        if (!file.exists()) plugin.saveResource("changelog.yml", false);
+        var entries = YamlConfiguration.loadConfiguration(file).getMapList("entries");
+        List<Component> pages = new java.util.ArrayList<>();
+        for (var entry : entries) {
+            String date = String.valueOf(entry.get("date"));
+            Object raw = entry.get("changes");
+            List<?> changes = raw instanceof List<?> list ? list : List.of();
+            Component page = Component.text(date + "\n", NamedTextColor.DARK_BLUE, TextDecoration.BOLD);
+            int length = 0;
+            for (Object change : changes) {
+                String line = "• " + change + "\n";
+                if (length + line.length() > 230) { // не помещается, продолжаем на новой странице
+                    pages.add(page);
+                    page = Component.text(date + " (продолжение)\n", NamedTextColor.DARK_BLUE, TextDecoration.BOLD);
+                    length = 0;
+                }
+                page = page.append(Component.text(line, NamedTextColor.BLACK));
+                length += line.length();
+            }
+            pages.add(page);
+        }
+        if (pages.isEmpty()) pages.add(Component.text("Пока записей нет"));
+        p.openBook(Book.book(Component.text("Обновления"), Component.text("Сервер"), pages));
     }
 
     @EventHandler
