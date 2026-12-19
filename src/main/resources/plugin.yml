@@ -25,6 +25,11 @@ commands:
     usage: /r <текст>
   menu:
     description: Меню сервера
+  custom:
+    description: Настройки ника, чата и TAB
+  admin:
+    description: Админ-меню выдачи предметов
+    permission: survivalplus.admin
   chestlog:
     description: История содержимого сундуков
     usage: /chestlog <give|action|player|item|clear>
