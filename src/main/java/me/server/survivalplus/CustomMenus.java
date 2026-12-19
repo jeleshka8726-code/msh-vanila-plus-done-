@@ -103,8 +103,7 @@ final class CustomMenus implements Listener, CommandExecutor {
         String[] names={"Радио I уровня","Радио II уровня","Радио III уровня","Антенна","Железная антенна",
                 "Светящаяся кисть","Фонарь следопыта","Страница дневника","Осколок тишины"};
         for(int i=0;i<items.length;i++){
-            ItemStack icon=items[i].clone();
-            icon.editMeta(meta->{meta.displayName(Component.text(names[Arrays.asList(names).indexOf(meta.getDisplayName()==null?"":meta.getDisplayName().toString())],NamedTextColor.GOLD));});
+            items[i].editMeta(meta -> meta.displayName(Component.text(names[i],NamedTextColor.GOLD)));
         }
         for(int i=0;i<items.length;i++) m.inventory.setItem(i+9,items[i]);
         m.inventory.setItem(22,button(Material.ARROW,"Назад"));
@@ -225,6 +224,10 @@ final class CustomMenus implements Listener, CommandExecutor {
             out=out.append(Component.text(new String(Character.toChars(cps[i])),TextColor.color(r,g,b)));
         }
         return out;
+    }
+    @EventHandler(priority=EventPriority.HIGH) public void onChat(AsyncChatEvent e){
+        if(pendingInput.containsKey(e.getPlayer().getUniqueId())) return;
+        e.message(e.message().colorIfAbsent(getColor(e.getPlayer(),"chat-color")));
     }
     void applyTabName(Player player,String dimension,NamedTextColor dimensionColor){
         Component name=styledName(player);
