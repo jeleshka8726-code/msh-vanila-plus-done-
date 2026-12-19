@@ -17,7 +17,7 @@ final class CustomMenus implements Listener, CommandExecutor {
     private final SurvivalPlus plugin;
     private final Lore lore;
     private final Haunt haunt;
-    private final Map<UUID,String> pendingInput = new HashMap<>();
+    private final Map<UUID,String> pendingInput = new java.util.concurrent.ConcurrentHashMap<>();
     private static final NamedTextColor[] COLORS = {NamedTextColor.WHITE, NamedTextColor.RED, NamedTextColor.GOLD,
             NamedTextColor.YELLOW, NamedTextColor.GREEN, NamedTextColor.AQUA, NamedTextColor.BLUE,
             NamedTextColor.LIGHT_PURPLE, NamedTextColor.DARK_PURPLE, NamedTextColor.GRAY};
@@ -103,7 +103,8 @@ final class CustomMenus implements Listener, CommandExecutor {
         String[] names={"Радио I уровня","Радио II уровня","Радио III уровня","Антенна","Железная антенна",
                 "Светящаяся кисть","Фонарь следопыта","Страница дневника","Осколок тишины"};
         for(int i=0;i<items.length;i++){
-            items[i].editMeta(meta -> meta.displayName(Component.text(names[i],NamedTextColor.GOLD)));
+            String itemName=names[i];
+            items[i].editMeta(meta -> meta.displayName(Component.text(itemName,NamedTextColor.GOLD)));
         }
         for(int i=0;i<items.length;i++) m.inventory.setItem(i+9,items[i]);
         m.inventory.setItem(22,button(Material.ARROW,"Назад"));
@@ -171,12 +172,13 @@ final class CustomMenus implements Listener, CommandExecutor {
     }
     @EventHandler public void onDrag(InventoryDragEvent e){if(e.getInventory().getHolder() instanceof Menu)e.setCancelled(true);}
     @EventHandler public void onChatInput(AsyncChatEvent e){
-        String mode=pendingInput.remove(e.getPlayer().getUniqueId());
+        Player player=e.getPlayer();
+        String mode=pendingInput.remove(player.getUniqueId());
         if(mode==null)return;
         e.setCancelled(true);
         String input=e.message().plainText().trim();
         plugin.getServer().getScheduler().runTask(plugin,()->{
-            Player p=e.getPlayer();
+            Player p=player;
             if(mode.equals("hex")){
                 if(input.matches("(?i)#[0-9a-f]{6}")){
                     plugin.getConfig().set(path(p,"name-hex"),input.toUpperCase(Locale.ROOT));
