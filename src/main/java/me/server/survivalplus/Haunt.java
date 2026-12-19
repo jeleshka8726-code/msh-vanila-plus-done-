@@ -130,6 +130,8 @@ final class Haunt implements Listener, CommandExecutor {
         events.add(p -> { sound(p, Sound.ENTITY_ITEM_PICKUP, 0.5f); give(p, secret(2)); whisper(p, "В кармане что-то появилось."); });
     }
 
+    ItemStack adminSecret(int n) { return secret(n); }
+
     private ItemStack secret(int n) {
         Material material = n == 1 ? Material.SOUL_LANTERN : n == 2 ? Material.PAPER : Material.AMETHYST_SHARD;
         String name = n == 1 ? "Фонарь следопыта" : n == 2 ? "Страница из дневника" : "Осколок тишины";
