@@ -81,7 +81,7 @@ final class CustomMenus implements Listener, CommandExecutor {
         String[] labels={"Жирный","Курсив","Подчёркнутый","Зачёркнутый","Искажённый"};
         Material[] icons={Material.GOLD_INGOT,Material.FEATHER,Material.PAPER,Material.SHEARS,Material.ENDER_EYE};
         for(int i=0;i<keys.length;i++) m.inventory.setItem(10+i,button(icons[i],labels[i],
-                decoration(p,keys[i])?"§aВключено":"§7Выключено","Нажми, чтобы переключить"));
+                decoration(p,keys[i])?"Включено":"Выключено","Нажми, чтобы переключить"));
         m.inventory.setItem(16,button(Material.POTION,"HEX-цвет ника",
                 "Текущий: "+plugin.getConfig().getString(path(p,"name-hex"),"не задан"),
                 "Нажми и отправь в чат #RRGGBB"));
