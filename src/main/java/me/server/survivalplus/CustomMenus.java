@@ -109,6 +109,17 @@ final class CustomMenus implements Listener, CommandExecutor {
         }
     }
     @EventHandler public void onDrag(InventoryDragEvent e){if(e.getInventory().getHolder() instanceof Menu)e.setCancelled(true);}
+    void applyTabName(Player player, String dimension, NamedTextColor dimensionColor) {
+        Component name = Component.text(player.getName(), getColor(player, "name-color"));
+        if (!plugin.getConfig().getBoolean(path(player, "show-dimension"), true)) {
+            player.playerListName(name);
+            return;
+        }
+        Component tabName = name.append(Component.text(" • ", NamedTextColor.DARK_GRAY))
+                .append(Component.text(dimension, dimensionColor));
+        player.playerListName(tabName);
+    }
+
     @EventHandler(priority=EventPriority.HIGH) public void onChat(AsyncChatEvent e){
         e.message(e.message().colorIfAbsent(getColor(e.getPlayer(),"chat-color")));
     }
