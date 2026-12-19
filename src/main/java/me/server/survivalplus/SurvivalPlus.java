@@ -56,6 +56,10 @@ public final class SurvivalPlus extends JavaPlugin implements Listener {
         Style style = new Style(this);
         getServer().getPluginManager().registerEvents(style, this);
         getCommand("menu").setExecutor(style);
+        CustomMenus customMenus = new CustomMenus(this);
+        getServer().getPluginManager().registerEvents(customMenus, this);
+        getCommand("custom").setExecutor(customMenus);
+        getCommand("admin").setExecutor(customMenus);
         getLogger().info("SurvivalPlus работает! Версия " + getPluginMeta().getVersion());
 
         // ники над головами скрыты
@@ -80,8 +84,7 @@ public final class SurvivalPlus extends JavaPlugin implements Listener {
                     case THE_END -> NamedTextColor.LIGHT_PURPLE;
                     default -> NamedTextColor.GREEN;
                 };
-                p.playerListName(Component.text(p.getName() + " ", NamedTextColor.WHITE)
-                        .append(Component.text("[" + dim + "]", color)));
+                customMenus.applyTabName(p, dim, color);
 
             }
         }, 20L, 10L);
