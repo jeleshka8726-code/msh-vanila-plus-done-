@@ -5,6 +5,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
@@ -176,7 +177,7 @@ final class CustomMenus implements Listener, CommandExecutor {
         String mode=pendingInput.remove(player.getUniqueId());
         if(mode==null)return;
         e.setCancelled(true);
-        String input=e.message().plainText().trim();
+        String input=PlainTextComponentSerializer.plainText().serialize(e.message()).trim();
         plugin.getServer().getScheduler().runTask(plugin,()->{
             Player p=player;
             if(mode.equals("hex")){
