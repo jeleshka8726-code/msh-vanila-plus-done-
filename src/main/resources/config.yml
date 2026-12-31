@@ -25,6 +25,8 @@ events:
     start-radius: 1500
     speed-per-minute: 30
     generator-radius: 12
+    depth-range: 300     # на сколько блоков вглубь буря становится максимально сильной
+    damage-max: 3.0      # урон за 2 секунды в самой глубине бури
 # Оформление (теги MiniMessage)
 motd: "<gold><bold>Сервер друзей</bold></gold><newline><gray>Выживание, тайны и радио"
 tab-header: "<gold><bold>Сервер друзей</bold></gold>"

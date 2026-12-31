@@ -19,6 +19,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
@@ -40,6 +41,7 @@ final class Events implements Listener, CommandExecutor, TabCompleter {
     private final Map<UUID, Long> since = new HashMap<>();
     private final Map<UUID, Long> immune = new HashMap<>(); // после лечения, до рестарта
     private final Set<UUID> announced = new HashSet<>();
+    private final Set<UUID> snowing = new HashSet<>(); // у кого дождь заменён метелью
     private long ticks;
     private int lastAnnounce = Integer.MAX_VALUE;
 
@@ -60,6 +62,7 @@ final class Events implements Listener, CommandExecutor, TabCompleter {
             }
         }
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::second, 20L, 20L);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, this::snow, 20L, 2L);
     }
 
     // ---------- общее ----------
@@ -321,17 +324,57 @@ final class Events implements Listener, CommandExecutor, TabCompleter {
         return false;
     }
 
+    private double distance(Player p) {
+        Location spawn = world().getSpawnLocation();
+        return Math.hypot(p.getX() - spawn.getX(), p.getZ() - spawn.getZ());
+    }
+
+    // глубина в буре: -1 = фронт ещё не дошёл, 0 = у самой стены, 1 = глубоко внутри
+    private double depth(Player p, double front) {
+        double dist = distance(p);
+        if (dist < front) return -1;
+        double range = Math.max(50, cfg("blizzard.depth-range", 300));
+        return Math.min(1.0, (dist - front) / range);
+    }
+
+    // сила снегопада 0..1: лёгкий снег везде, перед стеной гуще, в буре ещё гуще
+    private double snowLevel(Player p, double front) {
+        double d = depth(p, front);
+        if (d >= 0) return 0.5 + 0.5 * d;
+        double gap = front - distance(p);
+        return 0.12 + 0.38 * Math.max(0, 1 - gap / 200);
+    }
+
+    // метель из частиц вместо дождя, у каждого игрока своя
+    private void snow() {
+        if (!data.getBoolean("blizzard.active")) return;
+        double front = data.getDouble("blizzard.front", 0);
+        for (Player p : world().getPlayers()) {
+            if (p.getGameMode() == GameMode.SPECTATOR) continue;
+            if (snowing.add(p.getUniqueId())) p.setPlayerWeather(WeatherType.CLEAR);
+            if (!exposed(p)) continue;
+            double level = snowLevel(p, front);
+            Location at = p.getEyeLocation().add(0, 3, 0);
+            p.spawnParticle(Particle.SNOWFLAKE, at, (int) (12 + 160 * level), 9, 5, 9, 0.15 + 0.35 * level);
+            if (level > 0.6) p.spawnParticle(Particle.WHITE_ASH, at, (int) (50 * level), 6, 3, 6, 0.1);
+        }
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        snowing.remove(e.getPlayer().getUniqueId());
+    }
+
     private void blizzard() {
         if (!data.getBoolean("blizzard.active")) return;
         World w = world();
-        w.setStorm(true);
-        w.setThundering(false);
-        w.setWeatherDuration(20 * 60 * 30);
 
-        // фронт бури идёт к спавну
+        // фронт идёт к спавну всё медленнее
         double front = data.getDouble("blizzard.front", 0);
         if (front > 0) {
-            front = Math.max(0, front - data.getDouble("blizzard.speed", 30) / 30.0);
+            double start = Math.max(1, data.getDouble("blizzard.start", front));
+            double slow = 0.15 + 0.85 * Math.min(1, front / start);
+            front = Math.max(0, front - data.getDouble("blizzard.speed", 30) / 30.0 * slow);
             data.set("blizzard.front", front);
             int step = (int) (front / 100);
             if (front > 0 && step < lastAnnounce) {
@@ -347,21 +390,25 @@ final class Events implements Listener, CommandExecutor, TabCompleter {
             }
         }
 
-        Location spawn = w.getSpawnLocation();
         Location gen = data.getLocation("blizzard.generator");
         double genRadius = data.getDouble("blizzard.gen-radius", 12);
         boolean genLit = gen != null && gen.getWorld() == w && isLit(gen.getBlock());
+        double damageMax = cfg("blizzard.damage-max", 3.0);
         for (Player p : w.getPlayers()) {
             if (!alive(p)) continue;
-            double dist = Math.hypot(p.getX() - spawn.getX(), p.getZ() - spawn.getZ());
-            if (dist < front) continue; // фронт ещё не дошёл
+            double f = depth(p, front);
+            if (f < 0) continue; // фронт ещё не дошёл
             if (genLit && p.getLocation().distance(gen) <= genRadius) {
                 p.setFreezeTicks(0); // рядом с работающим генератором тепло
                 continue;
             }
             if (!exposed(p) || nearHeat(p)) continue;
             p.setFreezeTicks(Math.min(p.getMaxFreezeTicks(), p.getFreezeTicks() + 60));
-            effect(p, PotionEffectType.SLOWNESS, 60);
+            // чем глубже, тем хуже видно, медленнее идти и больнее
+            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, f > 0.85 ? 2 : f > 0.5 ? 1 : 0, false, false));
+            if (f > 0.25) effect(p, PotionEffectType.DARKNESS, 100);
+            if (f > 0.55) effect(p, PotionEffectType.BLINDNESS, 60);
+            p.damage(0.5 + (damageMax - 0.5) * f);
             p.sendActionBar(Component.text("Вас накрыла буря. Найдите тепло!", NamedTextColor.AQUA));
         }
     }
@@ -464,6 +511,8 @@ final class Events implements Listener, CommandExecutor, TabCompleter {
                 lastAnnounce = Integer.MAX_VALUE;
                 world().setStorm(false);
                 world().setThundering(false);
+                snowing.clear();
+                for (Player p : plugin.getServer().getOnlinePlayers()) p.resetPlayerWeather();
                 save();
             }
             default -> { }
@@ -490,6 +539,7 @@ final class Events implements Listener, CommandExecutor, TabCompleter {
         data.set("blizzard.active", true);
         data.set("blizzard.arrived", false);
         data.set("blizzard.front", startRadius);
+        data.set("blizzard.start", startRadius);
         data.set("blizzard.speed", speed);
         lastAnnounce = Integer.MAX_VALUE;
         save();
