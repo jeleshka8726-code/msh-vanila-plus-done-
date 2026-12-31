@@ -345,19 +345,37 @@ final class Events implements Listener, CommandExecutor, TabCompleter {
         return 0.12 + 0.38 * Math.max(0, 1 - gap / 200);
     }
 
-    // метель из частиц вместо дождя, у каждого игрока своя
+    // снег как настоящая погода (в паке дождь нарисован снегом); в самой буре сверху сыплется ещё больше
     private void snow() {
         if (!data.getBoolean("blizzard.active")) return;
         double front = data.getDouble("blizzard.front", 0);
+        boolean extra = plugin.getConfig().getBoolean("events.blizzard.extra-particles", true);
         for (Player p : world().getPlayers()) {
             if (p.getGameMode() == GameMode.SPECTATOR) continue;
-            if (snowing.add(p.getUniqueId())) p.setPlayerWeather(WeatherType.CLEAR);
-            if (!exposed(p)) continue;
-            double level = snowLevel(p, front);
-            Location at = p.getEyeLocation().add(0, 3, 0);
-            p.spawnParticle(Particle.SNOWFLAKE, at, (int) (12 + 160 * level), 9, 5, 9, 0.15 + 0.35 * level);
-            if (level > 0.6) p.spawnParticle(Particle.WHITE_ASH, at, (int) (50 * level), 6, 3, 6, 0.1);
+            if (snowing.add(p.getUniqueId())) p.setPlayerWeather(WeatherType.DOWNFALL);
+            double f = depth(p, front);
+            if (!extra || f < 0 || !exposed(p)) continue;
+            Location at = p.getEyeLocation().add(0, 2, 0);
+            p.spawnParticle(Particle.SNOWFLAKE, at, (int) (40 + 200 * f), 6, 4, 6, 0.2 + 0.4 * f);
+            p.spawnParticle(Particle.WHITE_ASH, at, (int) (30 + 120 * f), 5, 3, 5, 0.1);
         }
+    }
+
+    // для термометра
+    boolean blizzardActive() {
+        return data.getBoolean("blizzard.active");
+    }
+
+    double stormDepth(Player p) {
+        return blizzardActive() ? depth(p, data.getDouble("blizzard.front", 0)) : -1;
+    }
+
+    boolean isExposed(Player p) {
+        return exposed(p);
+    }
+
+    boolean isNearHeat(Player p) {
+        return nearHeat(p);
     }
 
     @EventHandler
@@ -406,8 +424,8 @@ final class Events implements Listener, CommandExecutor, TabCompleter {
             p.setFreezeTicks(Math.min(p.getMaxFreezeTicks(), p.getFreezeTicks() + 60));
             // чем глубже, тем хуже видно, медленнее идти и больнее
             p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, f > 0.85 ? 2 : f > 0.5 ? 1 : 0, false, false));
-            if (f > 0.25) effect(p, PotionEffectType.DARKNESS, 100);
-            if (f > 0.55) effect(p, PotionEffectType.BLINDNESS, 60);
+            if (f > 0.1) effect(p, PotionEffectType.DARKNESS, 100);
+            if (f > 0.3) effect(p, PotionEffectType.BLINDNESS, 60); // дальше почти ничего не видно
             p.damage(0.5 + (damageMax - 0.5) * f);
             p.sendActionBar(Component.text("Вас накрыла буря. Найдите тепло!", NamedTextColor.AQUA));
         }

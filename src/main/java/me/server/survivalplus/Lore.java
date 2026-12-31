@@ -111,6 +111,7 @@ final class Lore implements Listener, CommandExecutor {
             case "radio3" -> radios.create(3, 1);
             case "antenna" -> radios.antenna();
             case "antenna2" -> radios.antenna(2);
+            case "thermometer" -> Thermometer.create(plugin);
             default -> null;
         };
         if (stack == null) return false;

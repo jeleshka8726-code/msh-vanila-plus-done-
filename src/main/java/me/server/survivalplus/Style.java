@@ -216,8 +216,8 @@ final class Style implements Listener, CommandExecutor {
 
     // ---------- страницы крафтов ----------
 
-    private static final String[] RECIPES = {"brush", "radio", "radio_iron", "radio_diamond", "antenna", "antenna_iron", "chest_inspector"};
-    private static final String[] TITLES = {"Кисть", "Радио", "Железное радио", "Алмазное радио", "Антенна", "Железная антенна", "Анализатор сундуков"};
+    private static final String[] RECIPES = {"brush", "radio", "radio_iron", "radio_diamond", "antenna", "antenna_iron", "chest_inspector", "thermometer"};
+    private static final String[] TITLES = {"Кисть", "Радио", "Железное радио", "Алмазное радио", "Антенна", "Железная антенна", "Анализатор сундуков", "Термометр"};
     private static final int[] GRID = {1, 2, 3, 10, 11, 12, 19, 20, 21};
 
     private static final class Crafts implements InventoryHolder {
@@ -257,8 +257,10 @@ final class Style implements Listener, CommandExecutor {
             case 3 -> new ItemStack[]{null, d, null, d, result("radio_iron"), d, null, d, null};
             case 4 -> new ItemStack[]{i, i, i, i, new ItemStack(Material.LIGHTNING_ROD), i, i, i, i};
             case 5 -> new ItemStack[]{b, d, b, i, result("antenna"), i, b, d, b};
-            default -> new ItemStack[]{i, r, i, r, new ItemStack(Material.SPYGLASS), r,
+            case 6 -> new ItemStack[]{i, r, i, r, new ItemStack(Material.SPYGLASS), r,
                     i, new ItemStack(Material.CHEST), i};
+            default -> new ItemStack[]{null, new ItemStack(Material.GLASS_PANE), null,
+                    null, r, null, null, i, null};
         };
         for (int n = 0; n < grid.length; n++) holder.inventory.setItem(GRID[n], grid[n]);
         holder.inventory.setItem(15, result(RECIPES[page]));

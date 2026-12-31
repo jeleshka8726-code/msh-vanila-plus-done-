@@ -114,9 +114,9 @@ final class CustomMenus implements Listener, CommandExecutor {
     private void openCustomItems(Player p){
         Menu m=open(p,"custom-items",0,"Кастомные предметы",27);
         ItemStack[] items={lore.radio(),lore.radios().create(2,1),lore.radios().create(3,1),
-                lore.radios().antenna(),lore.radios().antenna(2),lore.brush()};
+                lore.radios().antenna(),lore.radios().antenna(2),lore.brush(),Thermometer.create(plugin)};
         String[] names={"Радио I уровня","Радио II уровня","Радио III уровня","Антенна","Железная антенна",
-                "Светящаяся кисть"};
+                "Светящаяся кисть","Термометр"};
         for(int i=0;i<items.length;i++){
             String itemName=names[i];
             items[i].editMeta(meta -> meta.displayName(Component.text(itemName,NamedTextColor.GOLD)));
