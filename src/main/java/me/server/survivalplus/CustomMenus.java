@@ -17,7 +17,7 @@ import java.util.*;
 final class CustomMenus implements Listener, CommandExecutor {
     private final SurvivalPlus plugin;
     private final Lore lore;
-    private final Haunt haunt;
+    private final Events events;
     private final Map<UUID,String> pendingInput = new java.util.concurrent.ConcurrentHashMap<>();
     private static final NamedTextColor[] COLORS = {NamedTextColor.WHITE, NamedTextColor.RED, NamedTextColor.GOLD,
             NamedTextColor.YELLOW, NamedTextColor.GREEN, NamedTextColor.AQUA, NamedTextColor.BLUE,
@@ -31,7 +31,7 @@ final class CustomMenus implements Listener, CommandExecutor {
         Menu(String kind,int page){this.kind=kind;this.page=page;}
         public Inventory getInventory(){return inventory;}
     }
-    CustomMenus(SurvivalPlus plugin,Lore lore,Haunt haunt){this.plugin=plugin;this.lore=lore;this.haunt=haunt;}
+    CustomMenus(SurvivalPlus plugin,Lore lore,Events events){this.plugin=plugin;this.lore=lore;this.events=events;}
     private String path(Player p,String setting){return "players."+p.getUniqueId()+"."+setting;}
     private NamedTextColor getColor(Player p,String setting){
         String value=plugin.getConfig().getString(path(p,setting),"WHITE");
@@ -93,16 +93,30 @@ final class CustomMenus implements Listener, CommandExecutor {
     }
     private void openAdmin(Player p){
         Menu m=open(p,"admin-root",0,"Админ-меню",27);
-        m.inventory.setItem(11,button(Material.NOTE_BLOCK,"Кастомные предметы","Радио, антенны, кисть и сюжетные предметы"));
+        m.inventory.setItem(11,button(Material.NOTE_BLOCK,"Кастомные предметы","Радио, антенны и светящаяся кисть"));
+        m.inventory.setItem(13,button(Material.SNOWBALL,"События МШ3","Барьер, вирус, радиация и снежная буря"));
         m.inventory.setItem(15,button(Material.CHEST,"Обычные предметы","Каталог всех стандартных предметов"));
+    }
+    private static final String[] EVENT_KINDS={"barrier","virus","radiation","blizzard"};
+    private static final int[] EVENT_SLOTS={10,12,14,16};
+    private static final Material[] EVENT_ICONS={Material.BARRIER,Material.SPIDER_EYE,Material.GLOWSTONE_DUST,Material.SNOWBALL};
+    private static final String[] EVENT_NAMES={"Барьер","Вирус","Радиация","Снежная буря"};
+    private void openEvents(Player p){
+        Menu m=open(p,"events",0,"События МШ3",27);
+        for(int i=0;i<EVENT_KINDS.length;i++){
+            List<String> lines=new ArrayList<>(events.describe(EVENT_KINDS[i]));
+            lines.add(events.isActive(EVENT_KINDS[i])?"Нажми, чтобы остановить":"Нажми, чтобы запустить");
+            lines.add("Настройка: /mevent "+EVENT_KINDS[i]);
+            m.inventory.setItem(EVENT_SLOTS[i],button(EVENT_ICONS[i],EVENT_NAMES[i],lines.toArray(new String[0])));
+        }
+        m.inventory.setItem(22,button(Material.ARROW,"Назад"));
     }
     private void openCustomItems(Player p){
         Menu m=open(p,"custom-items",0,"Кастомные предметы",27);
         ItemStack[] items={lore.radio(),lore.radios().create(2,1),lore.radios().create(3,1),
-                lore.radios().antenna(),lore.radios().antenna(2),lore.brush(),
-                haunt.adminSecret(1),haunt.adminSecret(2),haunt.adminSecret(3)};
+                lore.radios().antenna(),lore.radios().antenna(2),lore.brush()};
         String[] names={"Радио I уровня","Радио II уровня","Радио III уровня","Антенна","Железная антенна",
-                "Светящаяся кисть","Фонарь следопыта","Страница дневника","Осколок тишины"};
+                "Светящаяся кисть"};
         for(int i=0;i<items.length;i++){
             String itemName=names[i];
             items[i].editMeta(meta -> meta.displayName(Component.text(itemName,NamedTextColor.GOLD)));
@@ -152,7 +166,15 @@ final class CustomMenus implements Listener, CommandExecutor {
                 plugin.saveConfig();openNameStyle(p);
             }
         }else if(m.kind.equals("admin-root")){
-            if(slot==11)openCustomItems(p);else if(slot==15)openItems(p,0);
+            if(slot==11)openCustomItems(p);else if(slot==13)openEvents(p);else if(slot==15)openItems(p,0);
+        }else if(m.kind.equals("events")){
+            if(slot==22){openAdmin(p);return;}
+            for(int i=0;i<EVENT_SLOTS.length;i++){
+                if(slot==EVENT_SLOTS[i]){
+                    p.sendMessage(Component.text(EVENT_NAMES[i]+": "+events.toggle(EVENT_KINDS[i],p),NamedTextColor.YELLOW));
+                    openEvents(p);
+                }
+            }
         }else if(m.kind.equals("custom-items")){
             if(slot==22){openAdmin(p);return;}
             if(slot>=9&&slot<=17){

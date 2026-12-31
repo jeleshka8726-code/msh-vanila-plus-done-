@@ -42,13 +42,9 @@ public final class SurvivalPlus extends JavaPlugin implements Listener {
         Lore lore = new Lore(this);
         getServer().getPluginManager().registerEvents(lore, this);
         getCommand("r").setExecutor(lore);
-        Haunt haunt = new Haunt(this, lore);
-        getServer().getPluginManager().registerEvents(haunt, this);
-        getCommand("mevent").setExecutor(haunt);
-        getCommand("mgive").setExecutor(haunt);
-        Story story = new Story(this);
-        getServer().getPluginManager().registerEvents(story, this);
-        getCommand("mlore").setExecutor(story);
+        Events events = new Events(this);
+        getServer().getPluginManager().registerEvents(events, this);
+        getCommand("mevent").setExecutor(events);
         getServer().getPluginManager().registerEvents(new Compass(this), this);
         ChestHistory chestHistory = new ChestHistory(this);
         getServer().getPluginManager().registerEvents(chestHistory, this);
@@ -56,7 +52,7 @@ public final class SurvivalPlus extends JavaPlugin implements Listener {
         Style style = new Style(this);
         getServer().getPluginManager().registerEvents(style, this);
         getCommand("menu").setExecutor(style);
-        CustomMenus customMenus = new CustomMenus(this, lore, haunt);
+        CustomMenus customMenus = new CustomMenus(this, lore, events);
         getServer().getPluginManager().registerEvents(customMenus, this);
         getCommand("custom").setExecutor(customMenus);
         getCommand("admin").setExecutor(customMenus);

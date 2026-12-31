@@ -7,10 +7,24 @@ daily-amount: 2
 death-coords: false
 # Радиус /rtp
 rtp-radius: 2000
-# Зона вокруг острова: радиус от спавна, 0 = выключена
-zone-radius: 0
-# Невидимка
-invisible-one: true
+# События как в МШ3 (запуск: /mevent или /admin → События МШ3)
+events:
+  barrier:
+    radius: 1000
+    expand-target: 5000
+    expand-per-minute: 5
+  virus:
+    spread-chance: 0.08
+    zombie-chance: 0.15
+    perk-delay-seconds: 180
+    cure-item: ENCHANTED_GOLDEN_APPLE
+  radiation:
+    radius: 40
+    damage: 1.0
+  blizzard:
+    start-radius: 1500
+    speed-per-minute: 30
+    generator-radius: 12
 # Оформление (теги MiniMessage)
 motd: "<gold><bold>Сервер друзей</bold></gold><newline><gray>Выживание, тайны и радио"
 tab-header: "<gold><bold>Сервер друзей</bold></gold>"

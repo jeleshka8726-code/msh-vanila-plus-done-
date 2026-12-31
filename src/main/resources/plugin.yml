@@ -6,14 +6,6 @@ commands:
   rname:
     description: Название радиостанции
     usage: /rname <название>
-  mborder:
-    description: Граница мира сюжета
-    usage: /mborder <радиус|off>
-    permission: survivalplus.admin
-  mlore:
-    description: Сюжет
-    usage: /mlore <start|status|reset|letter ник|tp 1-5 ник>
-    permission: survivalplus.admin
   daily:
     description: Ежедневная награда
   sit:
@@ -34,12 +26,12 @@ commands:
     description: История содержимого сундуков
     usage: /chestlog <give|action|player|item|clear>
   mevent:
-    description: Вызвать событие
-    usage: /mevent <1-30|random> [ник]
+    description: События как в МШ3 (барьер, вирус, радиация, снежная буря)
+    usage: /mevent <barrier|virus|radiation|blizzard> <действие>
     permission: survivalplus.admin
   mgive:
     description: Выдать предмет
-    usage: /mgive <brush|radio|radio2|radio3|antenna|antenna2|secret1|secret2|secret3> [ник]
+    usage: /mgive <brush|radio|radio2|radio3|antenna|antenna2> [ник]
     permission: survivalplus.admin
 permissions:
   survivalplus.admin:

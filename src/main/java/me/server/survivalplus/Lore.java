@@ -45,9 +45,8 @@ final class Lore implements Listener, CommandExecutor {
         radios = new Radio(plugin);
         plugin.getServer().getPluginManager().registerEvents(radios, plugin);
         plugin.getCommand("rname").setExecutor(radios);
-        plugin.getCommand("mborder").setExecutor(this);
+        plugin.getCommand("mgive").setExecutor(this);
 
-        plugin.getServer().getScheduler().runTaskTimer(plugin, this::zone, 40L, 40L);
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::glow, 20L, 4L);
     }
 
@@ -97,24 +96,28 @@ final class Lore implements Listener, CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!command.getName().equals("mborder")) return radios.say(sender, args);
-        if (args.length == 0) {
-            sender.sendMessage("Граница: " + plugin.getConfig().getInt("zone-radius", 0) + " (0 = выключена)");
+        if (!command.getName().equals("mgive")) return radios.say(sender, args);
+        if (args.length == 0) return false;
+        Player target = args.length > 1 ? plugin.getServer().getPlayerExact(args[1])
+                : sender instanceof Player p ? p : null;
+        if (target == null) {
+            sender.sendMessage("Укажите ник игрока, который сейчас на сервере");
             return true;
         }
-        int radius;
-        try {
-            radius = args[0].equals("off") ? 0 : Integer.parseInt(args[0]);
-        } catch (NumberFormatException e) {
-            return false;
-        }
-        if (radius != 0 && radius < 100) {
-            sender.sendMessage("Минимальный радиус 100");
-            return true;
-        }
-        plugin.getConfig().set("zone-radius", radius);
-        plugin.saveConfig();
-        sender.sendMessage(radius == 0 ? "Граница выключена" : "Граница: " + radius + " блоков от спавна");
+        ItemStack stack = switch (args[0]) {
+            case "brush" -> brush();
+            case "radio" -> radio();
+            case "radio2" -> radios.create(2, 1);
+            case "radio3" -> radios.create(3, 1);
+            case "antenna" -> radios.antenna();
+            case "antenna2" -> radios.antenna(2);
+            default -> null;
+        };
+        if (stack == null) return false;
+        final Player receiver = target;
+        receiver.getInventory().addItem(stack).values()
+                .forEach(rest -> receiver.getWorld().dropItem(receiver.getLocation(), rest));
+        sender.sendMessage("Выдано: " + args[0] + " для " + receiver.getName());
         return true;
     }
 
@@ -167,21 +170,6 @@ final class Lore implements Listener, CommandExecutor {
             fresh.setAmount(old.getAmount());
         }
         p.getInventory().setItem(slot, fresh);
-    }
-
-    // Зона: за радиусом от спавна темнота и урон
-    private void zone() {
-        int radius = plugin.getConfig().getInt("zone-radius", 0);
-        if (radius <= 0) return;
-        for (Player p : plugin.getServer().getOnlinePlayers()) {
-            World w = p.getWorld();
-            if (w.getEnvironment() != World.Environment.NORMAL || p.getGameMode() != GameMode.SURVIVAL) continue;
-            Location spawn = w.getSpawnLocation();
-            if (Math.hypot(p.getX() - spawn.getX(), p.getZ() - spawn.getZ()) <= radius) continue;
-            p.sendActionBar(Component.text("Вы в Зоне. Возвращайтесь!", NamedTextColor.DARK_RED));
-            p.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 80, 0));
-            p.damage(3);
-        }
     }
 
     ItemStack brush() {
